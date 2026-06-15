@@ -44,7 +44,7 @@ const diphthongsTonePos2: string[] = [
     'yê'
 ];
 const triphthongsTonePos2: string[] = [
-    'oai', 'oao', 'uao', 'oeo', 'iêu', 'yêu', 'uôi', 'ươu', 'uyu', 'oay', 'uây', 'ươi'
+    'oai', 'uai', 'oao', 'uao', 'oeo', 'ueo', 'iêu', 'yêu', 'uôi', 'ươu', 'uyu', 'oay', 'uay', 'uây', 'ươi'
 ];
 const triphthongsTonePos3: string[] = [
     'uyê'
@@ -55,7 +55,7 @@ const finalConsonants = [
 ];
 const wVowels = [
     'oa', 'oă', 'oe', 'uă', 'uâ', 'ue', 'uê', 'uơ', 'uy',
-    'uyê', 'oai', 'oao', 'uao', 'oeo', 'uyu', 'oay', 'uây'
+    'uya', 'uyê', 'uyu', 'oai', 'uai', 'oao', 'uao', 'oeo', 'ueo', 'oay', 'uay', 'uây'
 ];
 const ieEeVowels = [
     'ia', 'iê', 'iu', 'yê',

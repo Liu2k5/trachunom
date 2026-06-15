@@ -25,5 +25,6 @@ public class ExampleDto {
     private String sourceWriterHnom;
     private String sourceStyleDescription;
     private Long sourceId;
+    private Integer page;
 }
 

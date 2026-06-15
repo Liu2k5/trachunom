@@ -2,7 +2,6 @@ import { ViewConfig } from '@vaadin/hilla-file-router/types.js';
 import { useNavigate } from 'react-router';
 import { Button } from '@vaadin/react-components';
 import { SearchBar } from 'Frontend/views/SearchBar';
-import {ImagePosUtil} from "Frontend/utils/imageUtils";
 
 export const config: ViewConfig = {
   menu: { order: 0, icon: 'la la-home' },

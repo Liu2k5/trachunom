@@ -2708,7 +2708,10 @@ const ExampleTabContent = () => {
                         <GridColumn key="del-example" header="Xóa" renderer={deleteExampleRenderer} />,
                         <GridColumn key="nom-string" header='Nôm' renderer={({item} : any) => <HnomStringByExampleId exampleId={item.id}/>} />
                     ]}
-                    columnOptions={{ source: { title: 'Nguồn', path: 'source.nameQngu' } }}
+                    columnOptions={{ 
+                        source: { header: 'Nguồn', path: 'source.nameQngu' },
+                        page: { header: 'Trang'}
+                    }}
                 />
                 <AutoForm
                     service={ExampleEndpoint} model={ExampleDtoModel} item={selectedExampleDto || undefined}
@@ -2716,9 +2719,13 @@ const ExampleTabContent = () => {
                     onSubmitError={(error: any) => window.alert('Lỗi lưu ví dụ: ' + error.error.message)}
                     fieldOptions={{
                         sourceId: {
+                            label: 'Nguồn',
                             renderer: ({field} : any) => (
-                                <ComboBox label='Nguồn' items={sources} itemValuePath='id' itemLabelPath='nameQngu' {...field} />
+                                <ComboBox items={sources} itemValuePath='id' itemLabelPath='nameQngu' {...field} />
                             )
+                        },
+                        page: {
+                            label: 'Trang',
                         },
                     }}
                     hiddenFields={['hnomString', 'qnguString', 'sourceNameQngu', 'sourceNameHnom', 'sourceDescription', 
@@ -2731,7 +2738,10 @@ const ExampleTabContent = () => {
                     items={exampleWordDtos} selectedItems={[selectedExampleWordDto]}
                     onActiveItemChanged={(i) => setSelectedExampleWordDto(i.detail.value)}
                     customColumns={[ <GridColumn key="del-eword" header='Xóa' renderer={deleteExampleWordRenderer} /> ]}
-                    columnOptions={{ position: { header: 'Vị trí', filterable: false }, entity: { path: 'entity.hnomString' } }}
+                    columnOptions={{ 
+                        position: { header: 'Vị trí', filterable: false }, 
+                        entity: { path: 'entity.hnomString', header: 'Thực thể' } 
+                    }}
                     hiddenColumns={['exampleId', 'example', 'entityId',]}
                 />
                 <AutoForm
@@ -2881,6 +2891,18 @@ const AdditionTabContent = () => {
         EntityMapper.toMarkDto(selectedMark).then(data => setSelectedMarkDto({...data, imageId: selectedImage?.id}));
     }, [selectedMark, selectedImage]);
 
+    // listen event
+    document.addEventListener("selectXywh", (event) => {
+        const { x, y, w, h } = (event as CustomEvent).detail;
+
+        setSelectedMarkDto(prev => ({
+            ...prev,
+            x,
+            y,
+            width: w,
+            height: h,
+        }));
+    });
 
     return (
         <div className="flex flex-column gap-l">
@@ -2928,7 +2950,12 @@ const AdditionTabContent = () => {
                             model={MarkModel}
                             items={marks}
                             selectedItems={selectedMark ? [selectedMark] : []}
-                            onActiveItemChanged={e => setSelectedMark(e.detail.value || undefined)}
+                            onActiveItemChanged={e => {
+                                setSelectedMark(e.detail.value || undefined);
+                                // highlight([
+                                //     e.detail.value?.x ?? 0, e.detail.value?.y ?? 0, 
+                                //     e.detail.value?.height ?? 0, e.detail.value?.width ?? 0]);
+                            }}
                             columnOptions={{
                                 width: {header: 'Rộng'},
                                 height: {header: 'Cao'},

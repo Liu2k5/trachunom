@@ -96,7 +96,7 @@ function ImagePosUtil({imgLink}: {imgLink: string}) {
         }
     };
 
-    const copyToClipboard = (input: [number, number, number,  number]) => {
+    const copyToClipboard = (input: [number, number, number, number]) => {
         navigator.clipboard.writeText(`${input[0]}\t${input[1]}\t${input[2]}\t${input[3]}`).then();
     };
 
@@ -115,6 +115,20 @@ function ImagePosUtil({imgLink}: {imgLink: string}) {
             </div>
             `;
         }
+    };
+
+    // emit event
+    const selectXywh = (input: [number, number, number, number]) => {
+        document.dispatchEvent(
+            new CustomEvent("selectXywh", {
+                detail: {
+                x: input[0],
+                y: input[1],
+                w: input[2],
+                h: input[3],
+                },
+            })
+        );
     };
 
     return (
@@ -173,6 +187,7 @@ function ImagePosUtil({imgLink}: {imgLink: string}) {
                                 }}
                             >{item[0]} {item[1]}, {item[2]} x {item[3]}</button>
                             <button onClick={() => {copyToClipboard(item)}}>Copy</button>
+                            <button onClick={() => selectXywh(item)} >Select</button>
                         </div>
                     ))}
                 </div>

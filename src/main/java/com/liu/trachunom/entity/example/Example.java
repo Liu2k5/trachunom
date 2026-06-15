@@ -30,5 +30,7 @@ public class Example {
     @ManyToOne
     @JoinColumn(name = "source_id")
     private Source source;
+
+    private Integer page;
     
 }

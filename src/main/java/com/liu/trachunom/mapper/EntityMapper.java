@@ -365,6 +365,7 @@ public class EntityMapper {
                 .sourceWriterQngu(example.getSource() != null ? example.getSource().getWriterQngu() : null)
                 .sourceWriterHnom(example.getSource() != null ? example.getSource().getWriterHnom() : null)
                 .sourceStyleDescription(example.getSource() != null && example.getSource().getStyle() != null ? example.getSource().getStyle().getDescription() : null)
+                .page(example.getPage())
                 .build();
     }
 
@@ -897,6 +898,7 @@ public class EntityMapper {
         return Example.builder()
                 .id(exampleDto.getId())
                 .source(exampleDto.getSourceId() != null ? sourceService.findById(exampleDto.getSourceId()) : null)
+                .page(exampleDto.getPage())
                 .build();
     }
 
