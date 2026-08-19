@@ -131,6 +131,17 @@ function ImagePosUtil({imgLink}: {imgLink: string}) {
         );
     };
 
+    document.addEventListener("selectSavedXywh", (event) => {
+        const { x, y, w, h } = (event as CustomEvent).detail;
+        if (box) {
+            box.style.left = x + 'px';
+            box.style.top = y + 'px';
+            box.style.width = w + 'px';
+            box.style.height = h + 'px';
+            printCoordinates(x, y, w, h);
+        }
+    });
+
     return (
         <>
             <div id="image-container"

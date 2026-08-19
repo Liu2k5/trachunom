@@ -1,5 +1,6 @@
 package com.liu.trachunom.service.structure;
 
+import com.liu.trachunom.endpoint.admin.StructureClassificationEndpoint;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -23,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class StructureService extends ListRepositoryService<Structure, Long, StructureRepository> {
 
+    private final StructureClassificationService structureClassificationService;
     private final StructureRepository structureRepository;
     private final StructureComponentService structureComponentService;
     private final StructureDescriptionService structureDescriptionService;
@@ -79,7 +81,8 @@ public class StructureService extends ListRepositoryService<Structure, Long, Str
             if (structure.getStructureType() != null) {
                 output.append(structure.getStructureType().getDescription());
             }
-            List<StructureComponent> components = structureComponentService.findByStructureId(structure.getId());
+            List<StructureComponent> components = structureComponentService.findByStructureId(structure.getId())
+            .stream().sorted((o1, o2) -> Integer.compare(o1.getId().getPosition(), o2.getId().getPosition())).toList();
             for (StructureComponent component : components) {
                 if (component.getStructureComponent() != null) {
                     output.append(component.getStructureComponent().getCharacter().getString());
@@ -162,5 +165,51 @@ public class StructureService extends ListRepositoryService<Structure, Long, Str
 //        }
 //        System.out.println();
         return foundStructures;
+    }
+
+    public String getOverallClassificationById(Long structureId) {
+        if (structureId == null) {
+            return "";
+        }
+        Structure structure = findById(structureId);
+        List<StructureComponent> structureComponents = structureComponentService.findByStructureId(structure.getId());
+        if (structureComponents.isEmpty()) {
+            return "";
+        }
+        
+        int phoneticCount = 0;
+        int semanticCount = 0;
+        int noneCount = 0;
+        for (StructureComponent structureComponent : structureComponents) {
+            if (structureClassificationService.isPhoneticClassification(structureComponent.getStructureClassification())) {
+                phoneticCount++;
+            } else if (structureClassificationService.isSemanticClassification(structureComponent.getStructureClassification())) {
+                semanticCount++;
+            } else if (structureClassificationService.isNoneClassification(structureComponent.getStructureClassification())) {
+                noneCount++;
+            }
+        }
+        if (phoneticCount == 0 && semanticCount == 0 && noneCount == 0) {
+            return "Tượng hình / Chưa xác định";
+        }
+        if (phoneticCount == 0 && semanticCount == 0 && noneCount == 1) {
+            return "Sai khác";
+        }
+        if (phoneticCount > 1 && semanticCount == 0 && noneCount == 0) {
+            return "Biểu âm";
+        }
+        if (phoneticCount == 0 && semanticCount > 1 && noneCount == 0) {
+            return "Hội ý";
+        }
+        if (phoneticCount > 0 && semanticCount > 0 && noneCount == 0) {
+            return "Hình thanh";
+        }
+        if (phoneticCount == 0 && semanticCount == 1 && noneCount == 1) {
+            return "Chỉ sự";
+        }
+        if (phoneticCount == 1 && semanticCount == 0 && noneCount == 1) {
+            return "Biểu âm (cá nháy)";
+        }
+        return "Không xác định";
     }
 }

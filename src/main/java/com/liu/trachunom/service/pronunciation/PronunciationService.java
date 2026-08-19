@@ -1,6 +1,7 @@
 package com.liu.trachunom.service.pronunciation;
 
 import com.liu.trachunom.entity.pronunciation.Pronunciation;
+import com.liu.trachunom.entity.pronunciation.QuocNgu;
 import com.liu.trachunom.repository.PronunciationRepository;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import com.vaadin.hilla.BrowserCallable;
@@ -44,6 +45,10 @@ public class PronunciationService extends ListRepositoryService<Pronunciation, L
 
     public void deleteById(Long id) {
         pronunciationRepository.deleteById(id);
+    }
+
+    public List<Pronunciation> findByQuocNgu(QuocNgu quocNgu) {
+        return pronunciationRepository.findByQuocNgu(quocNgu);
     }
 
 }

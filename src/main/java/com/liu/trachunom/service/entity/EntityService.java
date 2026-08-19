@@ -6,10 +6,14 @@ import com.liu.trachunom.entity.entity.EntityX;
 import com.liu.trachunom.entity.meaning.Explanation;
 import com.liu.trachunom.entity.meaning.Meaning;
 import com.liu.trachunom.entity.pronunciation.Pronunciation;
+import com.liu.trachunom.entity.pronunciation.QuocNgu;
 import com.liu.trachunom.entity.structure.Structure;
 import com.liu.trachunom.entity.structure.StructureComponent;
 import com.liu.trachunom.repository.StructureComponentRepository;
+import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.meaning.MeaningService;
+import com.liu.trachunom.service.pronunciation.PronunciationService;
+import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureClassificationService;
 import com.liu.trachunom.service.structure.StructureService;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
@@ -29,12 +33,15 @@ import java.util.stream.Collectors;
 @AnonymousAllowed
 @RequiredArgsConstructor
 public class EntityService extends ListRepositoryService<EntityX, Long, EntityRepository> {
+    private final CharacterService characterService;
     private final EntityRepository entityRepository;
     private final EntityCompositionService entityCompositionService;
     private final MeaningService meaningService;
     private final StructureService structureService;
     private final StructureComponentRepository structureComponentRepository;
     private final StructureClassificationService structureClassificationService;
+    private final PronunciationService pronunciationService;
+    private final QuocNguService quocNguService;
 
     public EntityX findById(Long id) {
         return entityRepository.findById(id).orElse(null);
@@ -121,13 +128,17 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
         }
     }
 
-    public List<EntityX> findByQuery(String query) {
-        List<EntityX> results =
-        findAll().stream()
-            .filter(entity ->
-                getHnomStringById(entity.getId()).equals(query) || getQnguStringById(entity.getId()).equals(query)
-            )
-            .collect(Collectors.toList());
+    public List<EntityX> findByQuery(String q) {
+        String query = q.trim();
+        if (query.isEmpty()) {
+            return List.of();
+        }
+        List<EntityX> results = new ArrayList<>();
+
+        CharacterX character = characterService.findByUnicode(query.codePointAt(0));
+        if (character != null) {
+            results.addAll(findByCharacter(character));
+        }
         results.addAll(
             findAll().stream()
             .filter(entity ->
@@ -137,14 +148,14 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
                 structureService.getIds(entity.getStructure().getId()).contains(query)))
             .toList()
         );
-        results
-        .addAll(
-            findAll().stream()
-            .filter(entity ->
-                List.of(getQnguStringById(entity.getId()).split(" ")).contains(query) ||
-                getHnomStringById(entity.getId()).toLowerCase().contains(query.toLowerCase()))
-            .toList()
-        );
+        
+        QuocNgu quocNgu = quocNguService.findByDescription(query);
+        List<Pronunciation> pronunciations = pronunciationService.findByQuocNgu(quocNgu);
+        List<EntityX> entitiesByPronunciation = pronunciations.stream()
+                .map(pronunciation -> entityRepository.findByPronunciation(pronunciation))
+                .flatMap(List::stream)
+                .toList();
+        results.addAll(entitiesByPronunciation);
 //        results
 //        .addAll(
 //        findAll().stream()

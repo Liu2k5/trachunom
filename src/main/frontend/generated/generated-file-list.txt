@@ -4,7 +4,9 @@ EntityEndpoint.ts
 EntityEvolutionEndpoint.ts
 EvolutionDescriptionEndpoint.ts
 ExplanationEndpoint.ts
+ImageEndpoint.ts
 LanguageEndpoint.ts
+MarkEndpoint.ts
 MeaningEndpoint.ts
 MeaningExplanationEndpoint.ts
 PronunciationEndpoint.ts
@@ -59,8 +61,10 @@ com/liu/trachunom/dto/EntityEvolutionDto.ts
 com/liu/trachunom/entity/entity/EvolutionDescription.ts
 com/liu/trachunom/dto/ExplanationDto.ts
 com/liu/trachunom/entity/meaning/Explanation.ts
+com/liu/trachunom/dto/ImageDto.ts
 com/liu/trachunom/dto/LanguageDto.ts
 com/liu/trachunom/entity/entity/Language.ts
+com/liu/trachunom/dto/MarkDto.ts
 com/liu/trachunom/dto/MeaningDto.ts
 com/liu/trachunom/entity/meaning/Meaning.ts
 com/liu/trachunom/dto/MeaningExplanationDto.ts
@@ -92,9 +96,7 @@ com/liu/trachunom/dto/ExampleDto.ts
 com/liu/trachunom/entity/example/Example.ts
 com/liu/trachunom/dto/ExampleWordDto.ts
 com/liu/trachunom/entity/example/ExampleWord.ts
-com/liu/trachunom/dto/ImageDto.ts
 com/liu/trachunom/entity/evidence/Image.ts
-com/liu/trachunom/dto/MarkDto.ts
 com/liu/trachunom/entity/evidence/Mark.ts
 com/liu/trachunom/entity/meaning/MeaningExplanation.ts
 com/liu/trachunom/entity/pronunciation/PronunciationEvolution.ts
@@ -130,8 +132,10 @@ com/liu/trachunom/dto/EntityEvolutionDtoModel.ts
 com/liu/trachunom/entity/entity/EvolutionDescriptionModel.ts
 com/liu/trachunom/dto/ExplanationDtoModel.ts
 com/liu/trachunom/entity/meaning/ExplanationModel.ts
+com/liu/trachunom/dto/ImageDtoModel.ts
 com/liu/trachunom/dto/LanguageDtoModel.ts
 com/liu/trachunom/entity/entity/LanguageModel.ts
+com/liu/trachunom/dto/MarkDtoModel.ts
 com/liu/trachunom/dto/MeaningDtoModel.ts
 com/liu/trachunom/entity/meaning/MeaningModel.ts
 com/liu/trachunom/dto/MeaningExplanationDtoModel.ts
@@ -163,9 +167,7 @@ com/liu/trachunom/dto/ExampleDtoModel.ts
 com/liu/trachunom/entity/example/ExampleModel.ts
 com/liu/trachunom/dto/ExampleWordDtoModel.ts
 com/liu/trachunom/entity/example/ExampleWordModel.ts
-com/liu/trachunom/dto/ImageDtoModel.ts
 com/liu/trachunom/entity/evidence/ImageModel.ts
-com/liu/trachunom/dto/MarkDtoModel.ts
 com/liu/trachunom/entity/evidence/MarkModel.ts
 com/liu/trachunom/entity/meaning/MeaningExplanationModel.ts
 com/liu/trachunom/entity/pronunciation/PronunciationEvolutionModel.ts

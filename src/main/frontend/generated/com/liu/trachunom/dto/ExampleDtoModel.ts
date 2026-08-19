@@ -15,14 +15,35 @@ class ExampleDtoModel<T extends ExampleDto_1 = ExampleDto_1> extends ObjectModel
     get exampleWords(): ArrayModel_1<ExampleWordDtoModel_1> {
         return this[_getPropertyModel_1]("exampleWords", (parent, key) => new ArrayModel_1(parent, key, true, (parent, key) => new ExampleWordDtoModel_1(parent, key, true), { meta: { javaType: "java.util.List" } }));
     }
-    get sourceName(): StringModel_1 {
-        return this[_getPropertyModel_1]("sourceName", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    get sourceNameQngu(): StringModel_1 {
+        return this[_getPropertyModel_1]("sourceNameQngu", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
+    get sourceNameHnom(): StringModel_1 {
+        return this[_getPropertyModel_1]("sourceNameHnom", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
     }
     get sourceDescription(): StringModel_1 {
         return this[_getPropertyModel_1]("sourceDescription", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
     }
+    get sourceAuthorQngu(): StringModel_1 {
+        return this[_getPropertyModel_1]("sourceAuthorQngu", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
+    get sourceAuthorHnom(): StringModel_1 {
+        return this[_getPropertyModel_1]("sourceAuthorHnom", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
+    get sourceWriterQngu(): StringModel_1 {
+        return this[_getPropertyModel_1]("sourceWriterQngu", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
+    get sourceWriterHnom(): StringModel_1 {
+        return this[_getPropertyModel_1]("sourceWriterHnom", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
+    get sourceStyleDescription(): StringModel_1 {
+        return this[_getPropertyModel_1]("sourceStyleDescription", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
     get sourceId(): NumberModel_1 {
         return this[_getPropertyModel_1]("sourceId", (parent, key) => new NumberModel_1(parent, key, true, { meta: { javaType: "java.lang.Long" } }));
+    }
+    get page(): NumberModel_1 {
+        return this[_getPropertyModel_1]("page", (parent, key) => new NumberModel_1(parent, key, true, { meta: { javaType: "java.lang.Integer" } }));
     }
 }
 export default ExampleDtoModel;

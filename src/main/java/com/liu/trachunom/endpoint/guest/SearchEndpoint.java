@@ -14,7 +14,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SearchEndpoint {
     private final EntityService entityService;
-    private final EntityMapper entityMapper;
 
     public List<EntityX> findByQuery(String query) {
         return entityService.findByQuery(query);

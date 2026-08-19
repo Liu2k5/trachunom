@@ -51,4 +51,8 @@ public class StructureEndpoint {
                 .map(entityMapper::toStructureDto)
                 .collect(Collectors.toList());
     }
+
+    public String getOverallClassificationById(Long structureId) {
+        return structureService.getOverallClassificationById(structureId);
+    }
 }

@@ -38,5 +38,14 @@ class EntityDtoModel<T extends EntityDto_1 = EntityDto_1> extends ObjectModel_1<
     get explanationsString(): StringModel_1 {
         return this[_getPropertyModel_1]("explanationsString", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
     }
+    get structureString(): StringModel_1 {
+        return this[_getPropertyModel_1]("structureString", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
+    get pronunciationString(): StringModel_1 {
+        return this[_getPropertyModel_1]("pronunciationString", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
+    get languageString(): StringModel_1 {
+        return this[_getPropertyModel_1]("languageString", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
 }
 export default EntityDtoModel;

@@ -4,6 +4,7 @@ import type EntityDto_1 from "./EntityDto.js";
 import type EntityEvolutionDto_1 from "./EntityEvolutionDto.js";
 import type ExampleDto_1 from "./ExampleDto.js";
 import type LanguageDto_1 from "./LanguageDto.js";
+import type MarkDto_1 from "./MarkDto.js";
 import type MeaningDto_1 from "./MeaningDto.js";
 import type PronunciationDto_1 from "./PronunciationDto.js";
 import type SourceDto_1 from "./SourceDto.js";
@@ -32,5 +33,6 @@ interface EntityDetailDto {
     beingPhoneticComponents?: Array<EntityDto_1 | undefined>;
     havingSameSemanticComponents?: Record<string, Array<EntityX_1 | undefined> | undefined>;
     havingSamePhoneticComponents?: Record<string, Array<EntityX_1 | undefined> | undefined>;
+    marks?: Array<MarkDto_1 | undefined>;
 }
 export default EntityDetailDto;

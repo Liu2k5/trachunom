@@ -607,7 +607,7 @@ const BasicsTabContent = () => {
                       }}
             />
 
-            <AutoGrid service={StyleService}
+            {/* <AutoGrid service={StyleService}
                       items={styles}
                       model={StyleModel}
                       selectedItems={[selectedStyle]}
@@ -631,7 +631,7 @@ const BasicsTabContent = () => {
                       fieldOptions={{
                           description: {label: 'Phong cách'},
                       }}
-            />
+            /> */}
         </div>
     );
 };
@@ -1921,6 +1921,26 @@ const MeaningTabContent = () => {
             </div>
             <div>
                 <h3>Ý nghĩa</h3>
+                <ComboBox
+                    label="Tìm ý nghĩa"
+                    items={meanings || []}
+                    itemValuePath='id'
+                    itemLabelPath='explanationsString'
+                    renderer={(item) => (
+                        <span>{item.item.id + ' - ' + item.item.explanationsString}</span>
+                    )}
+                    onValueChanged={(e) => {
+                        const raw = e.detail.value;
+                        const id = (raw == null || raw === '') ? undefined : Number(raw);
+                        if (id == null || isNaN(id)) {
+                            setSelectedMeaning(null);
+                        } else {
+                            MeaningService.findById(id)
+                                .then(meaning => setSelectedMeaning(meaning))
+                                .catch(err => console.error('Error fetching meaning by id:', err));
+                        }
+                    }}
+                />
                 <AutoGrid
                     service={MeaningService}
                     items={meanings}
@@ -2321,6 +2341,12 @@ const EntityTabContent = () => {
         );
     };
 
+    const handleUpdateSelectedEntity = async (id: number) => {
+        EntityService.findById(id)
+            .then(ent => setSelectedEntity(ent))
+            .catch(err => console.error('Error fetching entity by id:', err));
+    };
+
     const entityGridService = useMemo(() => ({
         list: async () => entityDtos,
     }), [entityDtos]);
@@ -2343,9 +2369,7 @@ const EntityTabContent = () => {
                         if (id == null || isNaN(id)) {
                             setSelectedEntity(null);
                         } else {
-                            EntityService.findById(id)
-                                .then(ent => setSelectedEntity(ent))
-                                .catch(err => console.error('Error fetching entity by id:', err));
+                            handleUpdateSelectedEntity(id);
                         }
                     }}
                 />
@@ -2354,7 +2378,7 @@ const EntityTabContent = () => {
                     items={entityDtos}
                     model={EntityDtoModel as any}
                     selectedItems={[selectedEntityDto]}
-                    onActiveItemChanged={i => setSelectedEntityDto(i.detail.value)}
+                    onActiveItemChanged={i => handleUpdateSelectedEntity(i.detail.value?.id ?? 0)}
                     columnOptions={{
                         id: { filterable: false },
                         structureString: { header: 'Cấu tạo' },
@@ -2904,6 +2928,19 @@ const AdditionTabContent = () => {
         }));
     });
 
+    const selectSavedXywh = (input: [number, number, number, number]) => {
+        document.dispatchEvent(
+            new CustomEvent("selectSavedXywh", {
+                detail: {
+                x: input[0],
+                y: input[1],
+                w: input[2],
+                h: input[3],
+                },
+            })
+        );
+    };
+
     return (
         <div className="flex flex-column gap-l">
             <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px'}}>
@@ -2952,9 +2989,12 @@ const AdditionTabContent = () => {
                             selectedItems={selectedMark ? [selectedMark] : []}
                             onActiveItemChanged={e => {
                                 setSelectedMark(e.detail.value || undefined);
-                                // highlight([
-                                //     e.detail.value?.x ?? 0, e.detail.value?.y ?? 0, 
-                                //     e.detail.value?.height ?? 0, e.detail.value?.width ?? 0]);
+                                selectSavedXywh([
+                                    e.detail.value?.x ?? 0, 
+                                    e.detail.value?.y ?? 0, 
+                                    e.detail.value?.width ?? 0, 
+                                    e.detail.value?.height ?? 0
+                                ])
                             }}
                             columnOptions={{
                                 width: {header: 'Rộng'},

@@ -6,6 +6,7 @@ import EntityDtoModel_1 from "./EntityDtoModel.js";
 import EntityEvolutionDtoModel_1 from "./EntityEvolutionDtoModel.js";
 import ExampleDtoModel_1 from "./ExampleDtoModel.js";
 import LanguageDtoModel_1 from "./LanguageDtoModel.js";
+import MarkDtoModel_1 from "./MarkDtoModel.js";
 import MeaningDtoModel_1 from "./MeaningDtoModel.js";
 import PronunciationDtoModel_1 from "./PronunciationDtoModel.js";
 import SourceDtoModel_1 from "./SourceDtoModel.js";
@@ -80,6 +81,9 @@ class EntityDetailDtoModel<T extends EntityDetailDto_1 = EntityDetailDto_1> exte
     }
     get havingSamePhoneticComponents(): ObjectModel_1<Record<string, ReadonlyArray<EntityX_1 | undefined> | undefined>> {
         return this[_getPropertyModel_1]("havingSamePhoneticComponents", (parent, key) => new ObjectModel_1(parent, key, true, { meta: { javaType: "java.util.Map" } }));
+    }
+    get marks(): ArrayModel_1<MarkDtoModel_1> {
+        return this[_getPropertyModel_1]("marks", (parent, key) => new ArrayModel_1(parent, key, true, (parent, key) => new MarkDtoModel_1(parent, key, true), { meta: { javaType: "java.util.List" } }));
     }
 }
 export default EntityDetailDtoModel;

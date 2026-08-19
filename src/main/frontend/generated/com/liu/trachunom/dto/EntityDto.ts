@@ -11,5 +11,8 @@ interface EntityDto {
     hnomString?: string;
     qnguString?: string;
     explanationsString?: string;
+    structureString?: string;
+    pronunciationString?: string;
+    languageString?: string;
 }
 export default EntityDto;
