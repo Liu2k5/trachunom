@@ -139,16 +139,16 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
         if (character != null) {
             results.addAll(findByCharacter(character));
         }
-        results.addAll(
-            findAll().stream()
-            .filter(entity ->
-                entity.getStructure() != null &&
-                query.length() >= 2 &&
-                (structureService.getStructureSequence(entity.getStructure().getId()).contains(query) ||
-                structureService.getIds(entity.getStructure().getId()).contains(query)))
-            .toList()
-        );
-        
+        // results.addAll(
+        //     findAll().stream()
+        //     .filter(entity ->
+        //         entity.getStructure() != null &&
+        //         query.length() >= 2 &&
+        //         (structureService.getStructureSequence(entity.getStructure().getId()).contains(query) ||
+        //         structureService.getIds(entity.getStructure().getId()).contains(query)))
+        //     .toList()
+        // );
+
         QuocNgu quocNgu = quocNguService.findByDescription(query);
         List<Pronunciation> pronunciations = pronunciationService.findByQuocNgu(quocNgu);
         List<EntityX> entitiesByPronunciation = pronunciations.stream()
@@ -165,11 +165,11 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
 //                        .anyMatch(explanation -> explanation.getDescription().toLowerCase().contains(query.toLowerCase())))
 //                .toList()
 //        );
-        return results.stream().distinct().limit(50).collect(Collectors.toList());
+        List<EntityX> distinctResults = results.stream().distinct().limit(50).collect(Collectors.toList());
+        return distinctResults;
     }
 
-    public List<EntityX> findSynonyms(EntityX entity) {
-        if (entity.getMeaning() == null) {
+    public List<EntityX> findSynonyms(EntityX entity) {        if (entity.getMeaning() == null) {
             return List.of();
         }
 

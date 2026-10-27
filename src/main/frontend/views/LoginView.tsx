@@ -1,6 +1,7 @@
 import { ViewConfig } from "@vaadin/hilla-file-router/types.js";
 import { useState, useRef } from 'react';
 import {Button, PasswordField, TextField} from "@vaadin/react-components";
+import {useTheme} from "Frontend/utils/themeUtils";
 
 export const config: ViewConfig = {
     route: 'login',
@@ -11,6 +12,7 @@ export const config: ViewConfig = {
 export default function LoginView() {
     const [error, setError] = useState('');
     const formRef = useRef<HTMLFormElement>(null);
+    const {resolved: theme, toggle: toggleTheme} = useTheme();
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -65,6 +67,15 @@ export default function LoginView() {
             alignItems: 'center', justifyContent: 'center',
             height: '100%'
         }}>
+            <Button
+                theme="tertiary"
+                onClick={toggleTheme}
+                title={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+                aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+                style={{position: 'fixed', top: 'var(--lumo-space-m)', right: 'var(--lumo-space-m)', fontSize: 'var(--lumo-font-size-l)'}}
+            >
+                {theme === 'dark' ? '☀' : '☾'}
+            </Button>
             <div style={{
                 width: '100%',
                 maxWidth: '400px',

@@ -47,12 +47,6 @@ import StructureComponent from "Frontend/generated/com/liu/trachunom/entity/stru
 import StructureComponentDto from "Frontend/generated/com/liu/trachunom/dto/StructureComponentDto";
 import StructureComponentModel from "Frontend/generated/com/liu/trachunom/entity/structure/StructureComponentModel";
 import StructureComponentDtoModel from "Frontend/generated/com/liu/trachunom/dto/StructureComponentDtoModel";
-import StructureDescription from "Frontend/generated/com/liu/trachunom/entity/structure/StructureDescription";
-import StructureDescriptionDto from "Frontend/generated/com/liu/trachunom/dto/StructureDescriptionDto";
-import StructureDescriptionModel from "Frontend/generated/com/liu/trachunom/entity/structure/StructureDescriptionModel";
-import StructureDescriptionDtoModel from "Frontend/generated/com/liu/trachunom/dto/StructureDescriptionDtoModel";
-import * as StructureDescriptionEndpoint from 'Frontend/generated/StructureDescriptionEndpoint';
-import * as StructureDescriptionService from 'Frontend/generated/StructureDescriptionService';
 import StructureModel from "Frontend/generated/com/liu/trachunom/entity/structure/StructureModel";
 import StructureDtoModel from "Frontend/generated/com/liu/trachunom/dto/StructureDtoModel";
 import StructureClassification from "Frontend/generated/com/liu/trachunom/entity/structure/StructureClassification";
@@ -153,10 +147,10 @@ const Tab = ({label, active, onClick}: TabProps) => (
         onClick={onClick}
         style={{
             padding: '12px 24px',
-            background: active ? '#667eea' : 'transparent',
-            color: active ? 'white' : '#666',
+            background: active ? 'var(--lumo-primary-color)' : 'transparent',
+            color: active ? 'var(--lumo-primary-contrast-color)' : 'var(--lumo-secondary-text-color)',
             border: 'none',
-            borderBottom: active ? '3px solid #667eea' : '3px solid transparent',
+            borderBottom: active ? '3px solid var(--lumo-primary-color)' : '3px solid transparent',
             cursor: 'pointer',
             fontSize: '16px',
             fontWeight: active ? '600' : '400',
@@ -187,7 +181,7 @@ export default function DictionaryManagementView() {
             style={{
                 width: '100%',
                 minHeight: '50px',
-                background: '#f5f5f5',
+                background: 'var(--lumo-contrast-5pct)',
                 fontFamily: 'sans-serif',
             }}
             onMouseMove={(e) => {
@@ -200,7 +194,7 @@ export default function DictionaryManagementView() {
             {/* Header */}
             <div
                 style={{
-                    background: 'white',
+                    background: 'var(--lumo-base-color)',
                     boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
                     marginBottom: '20px',
                 }}
@@ -214,7 +208,7 @@ export default function DictionaryManagementView() {
                 >
                     <h1
                         style={{
-                            color: '#667eea',
+                            color: 'var(--lumo-primary-text-color)',
                             margin: '0 0 20px 0',
                             fontSize: '28px',
                         }}
@@ -227,7 +221,7 @@ export default function DictionaryManagementView() {
                         style={{
                             display: 'flex',
                             gap: '5px',
-                            borderBottom: '1px solid #e0e0e0',
+                            borderBottom: '1px solid var(--lumo-contrast-10pct)',
                         }}
                     >
                         {tabs.map((tab) => (
@@ -252,7 +246,7 @@ export default function DictionaryManagementView() {
             >
                 <div
                     style={{
-                        background: 'white',
+                        background: 'var(--lumo-base-color)',
                         borderRadius: '8px',
                         boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
                         padding: '10px',
@@ -760,6 +754,7 @@ const CharactersTabContent = () => {
                         unicode: {header: 'Unicode'},
                         additionalStrokeNumber: {header: 'Số nét phụ'},
                         totalStrokeNumber: {header: 'Tổng số nét'},
+                        ids: {header: 'IDS'},
                         string: {
                             header: 'Ký tự',
                             sortable: false,
@@ -789,6 +784,7 @@ const CharactersTabContent = () => {
                     hiddenFields={['radicalString','radicalStringByUnicode']}
                     fieldOptions={{
                         unicode: {label: 'Unicode'},
+                        ids: {label: 'Xâu mô tả tự hình (IDS)'},
                         radical: {
                             label: 'Bộ thủ',
                             renderer:
@@ -855,10 +851,7 @@ const StructureTabContent = () => {
     const [selectedStructureDto, setSelectedStructureDto] = useState<StructureDto | undefined | null>(null);
     const [selectedStructureComponent, setSelectedStructureComponent] = useState<StructureComponent | undefined | null>(null);
     const [selectedStructureComponentDto, setSelectedStructureComponentDto] = useState<StructureComponentDto | undefined | null>(null);
-    const [selectedStructureDescription, setSelectedStructureDescription] = useState<StructureDescription | undefined | null>(null);
-    const [selectedStructureDescriptionDto, setSelectedStructureDescriptionDto] = useState<StructureDescriptionDto | undefined | null>(null);
     const [refreshComponentsTrigger, setRefreshComponentsTrigger] = useState(false);
-    const [refreshDescriptionsTrigger, setRefreshDescriptionsTrigger] = useState(false);
     const [refreshTrigger, setRefreshTrigger] = useState(false);
     // const [refreshStructureComponentsTrigger, setRefreshStructureComponentTrigger] = useState(false);
     const refreshStructureTrigger = () => {
@@ -887,17 +880,6 @@ const StructureTabContent = () => {
             })
             .catch(error => console.error('Error fetching structure components:', error));
     };
-    const refreshStructureDescriptionsTrigger = () => {
-        StructureDescriptionService.findAll()
-            .then(list => {
-                const tempList: StructureDescription[] = [];
-                list?.forEach(desc => {
-                    if (desc) tempList.push(desc);
-                });
-                setStructureDescriptions(tempList);
-            })
-            .catch(error => console.error('Error fetching structure descriptions:', error));
-    };
 
     useEffect(() => {
         EntityMapper.toStructureDto(selectedStructure ?? undefined).then(dto => setSelectedStructureDto(dto))
@@ -907,7 +889,6 @@ const StructureTabContent = () => {
     // lam moi form cua entity component khi chuyen sang structure khac, tranh viec form con du lieu cu khi chuyen sang structure moi
     useEffect(() => {
         setSelectedStructureComponent(null);
-        setSelectedStructureDescription(null);
     }, [selectedStructure]);
 
     useEffect(() => {
@@ -930,18 +911,6 @@ const StructureTabContent = () => {
             setSelectedStructureComponentDto(null);
         }
     }, [selectedStructureComponent, selectedStructure]);
-
-    useEffect(() => {
-        if (selectedStructureDescription) {
-            EntityMapper.toStructureDescriptionDto(selectedStructureDescription)
-                .then(dto => setSelectedStructureDescriptionDto(dto))
-                .catch(error => console.error('Error mapping StructureDescription to DTO:', error));
-        } else {
-            EntityMapper.getNewStructureDescriptionDto()
-                .then(newDto => setSelectedStructureDescriptionDto(newDto))
-                .catch(error => console.error('Error creating new StructureDescriptionDto:', error));
-        }
-    }, [selectedStructureDescription]);
 
     const [structureClassifications, setStructureClassifications] = useState<StructureClassification[] | undefined | null>(null);
     useEffect(() => {
@@ -1002,19 +971,6 @@ const StructureTabContent = () => {
             .catch(error => console.error('Error fetching structure components:', error));
     }, [selectedStructure, refreshComponentsTrigger]);
 
-
-    const [structureDescriptions, setStructureDescriptions] = useState<StructureDescription[] | undefined | null>(null);
-    useEffect(() => {
-        StructureDescriptionService.findAll()
-            .then(list => {
-                const tempList : StructureDescription[] = [];
-                list?.forEach(desc => {
-                    if (desc) tempList.push(desc);
-                });
-                setStructureDescriptions(tempList);
-            })
-            .catch(error => console.error('Error fetching structure descriptions:', error));
-    }, [refreshDescriptionsTrigger]);
 
     const [structureTypes, setStructureTypes] = useState<StructureType[] | undefined>(undefined);
     useEffect(() => {
@@ -1090,39 +1046,6 @@ const StructureTabContent = () => {
         );
     };
 
-    const deleteStructureDescriptionRenderer = ({item}: {item: StructureDescription }) => {
-        const handleDelete = async () => {
-            if (item.id) {
-                try {
-                    await StructureDescriptionEndpoint.delete(item.id);
-                    refreshStructureDescriptionsTrigger();
-                    setRefreshDescriptionsTrigger(!refreshDescriptionsTrigger);
-                    if (selectedStructureDescription?.id === item.id) {
-                        setSelectedStructureDescription(null);
-                    }
-                } catch (error) {
-                    console.error('Error deleting StructureDescription:', error);
-                }
-            }
-        };
-
-        return (
-            <button
-                onClick={handleDelete}
-                style={{
-                    background: 'red',
-                    color: 'white',
-                    border: 'none',
-                    padding: '5px 10px',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                }}
-            >
-                Xóa
-            </button>
-        );
-    };
-
     return (
         <div
             style={{
@@ -1137,6 +1060,7 @@ const StructureTabContent = () => {
                     itemLabelPath="characterWithPronunciationsString"
                     itemValuePath="id"
                     items={structureDtos || []}
+                    selectedItem={selectedStructureDto}
                     renderer={item =>
                         <span>{item.item.characterWithPronunciationsString}</span>}
                     onValueChanged={(e) => {
@@ -1237,7 +1161,6 @@ const StructureTabContent = () => {
                             header: 'Phân loại',
                             path: 'structureClassification.description',
                         },
-                        quantity: {header: 'Số lượng', filterable: false},
                     }}
                     customColumns={[
                         <GridColumn header="Vị trí" renderer={({item}) => {
@@ -1297,86 +1220,9 @@ const StructureTabContent = () => {
                                 );
                             },
                         },
-                        quantity: {label: 'Số lượng'},
                     }}
                     hiddenFields={['id', 'structureCharacterString', 'structureComponentCharacterString',
                             'classificationDescription', 'structure', 'structureComponent', 'structureClassification']}
-                />
-            </div>
-            <div>
-
-                <h3>Thành phần mô tả</h3>
-
-                <AutoGrid
-                    service={StructureDescriptionService}
-                    model={StructureDescriptionModel}
-                    selectedItems={[selectedStructureDescription]}
-                    onActiveItemChanged={i => setSelectedStructureDescription(i.detail.value)}
-                    items={structureDescriptions || []}
-                    columnOptions={{
-                        id: {
-                            header: 'ID',
-                            path: 'id.descriptionStructureId',
-                        },
-                        structure: {
-                            header: 'Cấu tạo chính',
-                            path: 'structure.characterString'
-                        },
-                        descriptionStructure: {
-                            header: 'Mô tả',
-                            path: 'descriptionStructure.characterString',
-                        }
-                    }}
-                    customColumns={[
-                        <GridColumn header="Xóa" renderer={deleteStructureDescriptionRenderer} />,
-                    ]}
-                />
-
-                <AutoForm
-                    service={StructureDescriptionEndpoint}
-                    model={StructureDescriptionDtoModel}
-                    item={selectedStructureDescriptionDto}
-                    onSubmitSuccess={() => {
-                        refreshStructureDescriptionsTrigger();
-                        setRefreshDescriptionsTrigger(!refreshDescriptionsTrigger);
-                        setSelectedStructureDescription(null);
-                    }}
-                    onSubmitError={error => window.alert('Lỗi khi lưu mô tả cấu tạo: ' + error.error.message)}
-                    fieldOptions={{
-                        id: {
-                            label: 'Cấu tạo chính',
-                            renderer: ({field}) => {
-                                return (
-                                    <ComboBox
-                                        {...field}
-                                        label="Cấu tạo chính"
-                                        itemLabelPath="characterWithPronunciationsString"
-                                        itemValuePath="id"
-                                        items={structureDtos || []}
-                                        renderer={item =>
-                                            <span>{item.item.id + ' - ' + item.item.characterWithPronunciationsString}</span>}
-                                    />
-                                );
-                            },
-                        },
-                        descriptionStructureId: {
-                            label: 'Cấu tạo mô tả',
-                            renderer: ({field}) => {
-                                return (
-                                    <ComboBox
-                                        {...field}
-                                        label="Cấu tạo mô tả"
-                                        itemLabelPath="characterWithPronunciationsString"
-                                        itemValuePath="id"
-                                        items={structureDtos || []}
-                                        renderer={item =>
-                                            <span>{item.item.id + ' - ' + item.item.characterWithPronunciationsString}</span>}
-                                    />
-                                );
-                            },
-                        }
-                    }}
-                    hiddenFields={['descriptionStructureCharacterString']}
                 />
             </div>
         </div>
@@ -1880,6 +1726,7 @@ const MeaningTabContent = () => {
                 <ComboBox
                     label="Tìm giải nghĩa"
                     items={explanations || []}
+                    selectedItem={selectedExplanation}
                     itemValuePath='id'
                     itemLabelPath='description'
                     renderer={(item) => (
@@ -1995,7 +1842,7 @@ const MeaningTabContent = () => {
                 <h3>Nhóm giải nghĩa</h3>
                 {selectedMeaning ? (
                     <>
-                        <p style={{ fontSize: '14px', color: '#666', marginBottom: '10px' }}>
+                        <p style={{ fontSize: '14px', color: 'var(--lumo-secondary-text-color)', marginBottom: '10px' }}>
                             Ý nghĩa đã chọn: {selectedMeaning.id} - {selectedMeaning.explanationsString}
                         </p>
                 <AutoGrid
@@ -2057,7 +1904,7 @@ const MeaningTabContent = () => {
                         />
                     </>
                 ) : (
-                    <p style={{ fontSize: '14px', color: '#999', fontStyle: 'italic' }}>
+                    <p style={{ fontSize: '14px', color: 'var(--lumo-tertiary-text-color)', fontStyle: 'italic' }}>
                         Vui lòng chọn một ý nghĩa để quản lý nhóm giải nghĩa
                     </p>
                 )}
@@ -2358,6 +2205,7 @@ const EntityTabContent = () => {
                 <ComboBox
                     label="Tìm thực thể"
                     items={entityDtos || []}
+                    selectedItem={selectedEntityDto}
                     itemValuePath='id'
                     itemLabelPath='qnguString'
                     renderer={(item) => (
@@ -2459,7 +2307,7 @@ const EntityTabContent = () => {
                 <h3>Cấu tạo thực thể</h3>
                 {(selectedEntity && selectedEntity.compound) ? (
                     <>
-                        <p style={{ fontSize: '14px', color: '#666', marginBottom: '10px' }}>Thực thể đã chọn: {selectedEntity.id}</p>
+                        <p style={{ fontSize: '14px', color: 'var(--lumo-secondary-text-color)', marginBottom: '10px' }}>Thực thể đã chọn: {selectedEntity.id}</p>
                         <AutoGrid
                             service={compositionService as any}
                             model={EntityCompositionModel as any}
@@ -2514,14 +2362,14 @@ const EntityTabContent = () => {
                         />
                     </>
                 ) : (
-                    <p style={{ fontSize: '14px', color: '#999', fontStyle: 'italic' }}>Vui lòng chọn một thực thể phức để quản lý cấu tạo</p>
+                    <p style={{ fontSize: '14px', color: 'var(--lumo-tertiary-text-color)', fontStyle: 'italic' }}>Vui lòng chọn một thực thể phức để quản lý cấu tạo</p>
                 )}
             </div>
             <div>
                 <h3>Diễn biến thực thể</h3>
                 {selectedEntity ? (
                     <>
-                        <p style={{ fontSize: '14px', color: '#666', marginBottom: '10px' }}>Thực thể đã chọn: {selectedEntity.id}</p>
+                        <p style={{ fontSize: '14px', color: 'var(--lumo-secondary-text-color)', marginBottom: '10px' }}>Thực thể đã chọn: {selectedEntity.id}</p>
                         <AutoGrid
                             service={evolutionService as any}
                             model={EntityEvolutionModel as any}
@@ -2588,7 +2436,7 @@ const EntityTabContent = () => {
                         />
                     </>
                 ) : (
-                    <p style={{ fontSize: '14px', color: '#999', fontStyle: 'italic' }}>Vui lòng chọn một thực thể để quản lý diễn biến</p>
+                    <p style={{ fontSize: '14px', color: 'var(--lumo-tertiary-text-color)', fontStyle: 'italic' }}>Vui lòng chọn một thực thể để quản lý diễn biến</p>
                 )}
             </div>
         </div>

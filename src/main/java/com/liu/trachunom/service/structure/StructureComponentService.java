@@ -54,22 +54,33 @@ public class StructureComponentService extends ListRepositoryService<StructureCo
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Lưu danh sách bộ của một cấu tạo. Mỗi bộ là một dòng riêng (cột {@code quantity} đã bị bỏ),
+     * nên bộ nào chưa có vị trí sẽ được gán vị trí kế tiếp để không trùng khoá chính.
+     */
     public void save(List<StructureComponent> structureComponents) {
-        for (int i = 0; i < structureComponents.size(); i++) {
-            StructureComponent structureComponent = structureComponents.get(i);
-            StructureComponent existingStructureComponent = structureComponentRepository.findByStructure_IdAndStructureClassification_Id(
-                    structureComponent.getStructure().getId(),
-                    structureComponent.getStructureClassification().getId()
-            ).stream()
-            .filter((o) -> o.getStructureComponent() != null &&
-                          o.getStructureComponent().getId() != null &&
-                          o.getStructureComponent().getId().equals(structureComponent.getStructureComponent().getId()))
-            .findFirst().orElse(null);
-            if (existingStructureComponent != null) {
-                structureComponent.setQuantity(existingStructureComponent.getQuantity() + structureComponent.getQuantity());
+        for (StructureComponent structureComponent : structureComponents) {
+            if (structureComponent == null) {
+                continue;
+            }
+            StructureComponentId id = structureComponent.getId();
+            if (id != null && id.getPosition() == null) {
+                id.setPosition(nextFreePosition(structureComponent.getStructure()));
             }
             structureComponentRepository.save(structureComponent);
         }
+    }
+
+    /** Vị trí trống kế tiếp trong một cấu tạo. */
+    public int nextFreePosition(Structure structure) {
+        if (structure == null || structure.getId() == null) {
+            return 0;
+        }
+        return structureComponentRepository.findByStructureId(structure.getId()).stream()
+                .filter(o -> o.getId() != null && o.getId().getPosition() != null)
+                .mapToInt(o -> o.getId().getPosition())
+                .max()
+                .orElse(-1) + 1;
     }
 
     public void save(StructureComponent structureComponent) {

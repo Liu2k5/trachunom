@@ -15,6 +15,9 @@ class CharacterDtoModel<T extends CharacterDto_1 = CharacterDto_1> extends Objec
     get totalStrokeNumber(): NumberModel_1 {
         return this[_getPropertyModel_1]("totalStrokeNumber", (parent, key) => new NumberModel_1(parent, key, true, { meta: { javaType: "java.lang.Integer" } }));
     }
+    get ids(): StringModel_1 {
+        return this[_getPropertyModel_1]("ids", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
+    }
     get radicalString(): StringModel_1 {
         return this[_getPropertyModel_1]("radicalString", (parent, key) => new StringModel_1(parent, key, true, { meta: { javaType: "java.lang.String" } }));
     }

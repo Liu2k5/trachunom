@@ -33,7 +33,5 @@ public class StructureComponent {
     @ManyToOne
     @JoinColumn(name = "classification_id")
     private StructureClassification structureClassification;
-    
-    private Integer quantity;
 
 }

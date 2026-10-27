@@ -33,6 +33,13 @@ public class CharacterX {
 
     private Integer totalStrokeNumber;
 
+    /**
+     * Xâu mô tả tự hình (Ideographic Description Sequence) của chữ, ví dụ {@code ⿰氵木}.
+     * Thay cho quan hệ {@code structure_description} trước đây.
+     */
+    @Column(columnDefinition = "TEXT")
+    private String ids;
+
     public String getString() {
         try {
             return new String(Character.toChars(this.unicode));

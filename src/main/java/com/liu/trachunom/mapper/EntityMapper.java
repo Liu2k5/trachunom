@@ -125,6 +125,7 @@ public class EntityMapper {
                 .radical(entity.getRadical() != null ? toRadicalDto(entity.getRadical()) : null)
                 .additionalStrokeNumber(entity.getAdditionalStrokeNumber())
                 .totalStrokeNumber(entity.getTotalStrokeNumber())
+                .ids(entity.getIds())
                 .build();
     }
 
@@ -192,7 +193,6 @@ public class EntityMapper {
                 .classificationId(structureComponent.getStructureClassification() != null ? structureComponent.getStructureClassification().getId() : null)
                 .classificationDescription(structureComponent.getStructureClassification() != null ?
                         structureComponent.getStructureClassification().getDescription() : null)
-                .quantity(structureComponent.getQuantity())
                 .position(structureComponent.getId() != null ? structureComponent.getId().getPosition() : 0)
                 .build();
     }
@@ -205,28 +205,6 @@ public class EntityMapper {
 
     public StructureComponentDto getNewStructureComponentDto() {
         return new StructureComponentDto();
-    }
-
-    public StructureDescriptionDto toStructureDescriptionDto(StructureDescription structureDescription) {
-        if (structureDescription == null) {
-            return null;
-        }
-        return StructureDescriptionDto.builder()
-                .id(structureDescription.getStructure() != null ? structureDescription.getStructure().getId() : null)
-                .descriptionStructureId(structureDescription.getDescriptionStructure() != null ? structureDescription.getDescriptionStructure().getId() : null)
-                .descriptionStructureCharacterString(structureDescription.getDescriptionStructure() != null ?
-                        structureService.getCharacterStringById(structureDescription.getDescriptionStructure().getId()) : null)
-                .build();
-    }
-
-    public StructureDescriptionDto getNewStructureDescriptionDtoWithStructureId(Long structureId) {
-        return StructureDescriptionDto.builder()
-                .id(structureId)
-                .build();
-    }
-
-    public StructureDescriptionDto getNewStructureDescriptionDto() {
-        return new StructureDescriptionDto();
     }
 
     public StructureDto toStructureDto(Structure structure) {
@@ -496,6 +474,7 @@ public class EntityMapper {
                 .radical(radicalService.findById(characterDto.getRadical().getId()))
                 .additionalStrokeNumber(characterDto.getAdditionalStrokeNumber())
                 .totalStrokeNumber(characterDto.getTotalStrokeNumber())
+                .ids(characterDto.getIds())
                 .build();
     }
 
@@ -574,20 +553,6 @@ public class EntityMapper {
                     structureService.findById(structureComponentDto.getStructureComponentId()) : null)
                 .structureClassification(structureComponentDto.getClassificationId() != null ?
                     structureClassificationService.findById(structureComponentDto.getClassificationId()) : null)
-                .quantity(structureComponentDto.getQuantity())
-                .build();
-    }
-
-    public StructureDescription toStructureDescription(StructureDescriptionDto structureDescriptionDto) {
-        if (structureDescriptionDto == null) {
-            return null;
-        }
-
-        return StructureDescription.builder()
-                .structure(structureDescriptionDto.getId() != null ?
-                        structureService.findById(structureDescriptionDto.getId()) : null)
-                .descriptionStructure(structureDescriptionDto.getDescriptionStructureId() != null ?
-                        structureService.findById(structureDescriptionDto.getDescriptionStructureId()) : null)
                 .build();
     }
 
@@ -624,15 +589,6 @@ public class EntityMapper {
         }
         return structureComponents.stream()
                 .map(this::toStructureComponentDto)
-                .collect(Collectors.toList());
-    }
-
-    public List<StructureDescriptionDto> toStructureDescriptionDtoList(List<StructureDescription> structureDescriptions) {
-        if (structureDescriptions == null) {
-            return new ArrayList<>();
-        }
-        return structureDescriptions.stream()
-                .map(this::toStructureDescriptionDto)
                 .collect(Collectors.toList());
     }
 

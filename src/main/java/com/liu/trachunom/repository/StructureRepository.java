@@ -15,4 +15,16 @@ public interface StructureRepository extends JpaRepository<Structure, Long>, Jpa
     List<Structure> findByCharacter(CharacterX character);
 
     Structure findById(long id);
+
+    /** Cấu tạo có xâu IDS khớp chính xác. */
+    @Query("select s from Structure s "
+            + "where s.character is not null and s.character.ids = ?1 "
+            + "order by s.id")
+    List<Structure> findByCharacterIdsExactly(String ids);
+
+    /** Cấu tạo có xâu IDS chứa chuỗi truy vấn (ưu tiên xâu ngắn nhất). */
+    @Query("select s from Structure s "
+            + "where s.character is not null and s.character.ids like concat('%', ?1, '%') "
+            + "order by length(s.character.ids), s.id")
+    List<Structure> findByCharacterIdsContaining(String ids);
 }

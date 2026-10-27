@@ -7,7 +7,7 @@ import {
     PronunciationEvolutionService,
     PronunciationService,
     SourceService,
-    StructureService, StructureComponentService, StructureDescriptionService, MeaningService, EntityEvolutionService,
+    StructureService, StructureComponentService, MeaningService, EntityEvolutionService,
 } from "Frontend/generated/endpoints";
 import EntityEvolutionDto from "Frontend/generated/com/liu/trachunom/dto/EntityEvolutionDto";
 import {
@@ -35,6 +35,7 @@ export {
     DrawMeaningEvolution,
     DrawEntityYear,
     DrawStructureInitialiser as DrawStructure,
+    DrawStructureTree,
     ShowImage,
 };
 
@@ -67,7 +68,9 @@ const HnomQngu = ({entityId, markedId}: {entityId: number | undefined, markedId:
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: entity?.id === markedId ? 'blue' : (entity?.attested ? 'black' : 'grey'),
+                color: entity?.id === markedId
+                    ? 'var(--lumo-primary-text-color)'
+                    : (entity?.attested ? 'var(--lumo-body-text-color)' : 'var(--lumo-tertiary-text-color)'),
                 position: 'relative',
                 marginTop: '0.5em'
             }}
@@ -117,14 +120,14 @@ const HnomQngu = ({entityId, markedId}: {entityId: number | undefined, markedId:
         >
             <a
                 href={'/entity/' + entity.id}
-                style={{textDecoration: 'none', color: 'black'}}
+                style={{textDecoration: 'none', color: 'inherit'}}
                 title={entity.explanationsString}
             >
                 {content}
             </a>
         </div>
     ) : (
-        <div style={{color: 'grey'}}>
+        <div style={{color: 'var(--lumo-tertiary-text-color)'}}>
             {content}
         </div>
     );
@@ -197,7 +200,7 @@ function EvolutionRow({evolution}: { evolution: EntityEvolutionDto | null | unde
             <p
                 style={{
                     fontSize: '14px',
-                    color: 'darkcyan',
+                    color: 'var(--lumo-primary-text-color)',
                     marginBottom: '20px',
                 }}
             >
@@ -205,13 +208,15 @@ function EvolutionRow({evolution}: { evolution: EntityEvolutionDto | null | unde
             </p>
             <div
                 style={{
-                    backgroundColor: '#f0f0f0',
+                    backgroundColor: 'var(--lumo-contrast-5pct)',
+                    borderRadius: '6px',
+                    padding: '4px',
                 }}
             >
                 <div
                     style={{
                         textDecoration: 'none',
-                        color: 'black',
+                        color: 'inherit',
                     }}
                 >
                     <div
@@ -227,7 +232,7 @@ function EvolutionRow({evolution}: { evolution: EntityEvolutionDto | null | unde
             <div
                 style={{
                     fontSize: '16px',
-                    color: '#333',
+                    color: 'var(--lumo-secondary-text-color)',
                 }}
             >
                 {recursiveValue}
@@ -327,7 +332,7 @@ function StructureRow({component}: { component: StructureComponentDto; }): JSX.E
                         }}
                        href={"/search?query=" + component.structureComponentCharacterString}
                     >
-                        {component.structureComponentCharacterString + (component.quantity ? (component?.quantity > 1 ? "×" + component.quantity : "") : "") || ''}
+                        {component.structureComponentCharacterString || ''}
                     </a>
                 </div>
                 <div>
@@ -364,9 +369,9 @@ function DrawPronunciationEvolution({pronunciationId}: {pronunciationId: number 
         <div style={{
             padding: '10px',
             gap: '10px',
-            borderLeft: '2px solid black',
+            borderLeft: '2px solid var(--lumo-contrast-20pct)',
             margin: '0 auto',
-            color: 'blue',
+            color: 'var(--lumo-primary-text-color)',
         }}>
             {pronunciation.string}
         </div>
@@ -412,7 +417,7 @@ function DrawPronunciationAncestors({pronunciationId}: {pronunciationId: number 
                             flexDirection: 'column',
                             gap: '10px',
                             padding: '10px',
-                            borderLeft: '2px solid black',
+                            borderLeft: '2px solid var(--lumo-contrast-20pct)',
                         }}
                     >
                         {ancestor.fromPronunciationString} →
@@ -450,7 +455,7 @@ function DrawPronunciationDescendants({pronunciationId}: {pronunciationId: numbe
                 flexDirection: 'column',
                 gap: '10px',
                 padding: '10px',
-                borderLeft: '2px solid black',
+                borderLeft: '2px solid var(--lumo-contrast-20pct)',
             }}
         >
             {descendants.map((descendant, index) => (
@@ -488,14 +493,14 @@ function DrawMeaningEvolution({meaningId}: {meaningId: number | undefined}): JSX
                             style={{
                                 marginBottom: '20px',
                                 padding: '15px',
-                                background: '#f9f9f9',
+                                background: 'var(--lumo-contrast-5pct)',
                                 borderRadius: '6px',
                             }}
                         >
                             <div
                                 style={{
                                     fontSize: '16px',
-                                    color: '#333',
+                                    color: 'var(--lumo-body-text-color)',
                                     marginBottom: '10px',
                                     fontWeight: '500',
                                 }}
@@ -613,8 +618,7 @@ async function calcStructureWidthHeight(structureId: number | undefined): Promis
     let output: [number, number] = [0, 0];
 
 
-    structure = await StructureDescriptionService.findByStructureId(structureId).then(o => o?.descriptionStructure) ??
-        await StructureService.findById(structureId);
+    structure = await StructureService.findById(structureId);
 
     // console.log(structureId + " " + structure?.structureType?.description + " " + structure?.characterString);
     // case of chu tuong hinh
@@ -622,16 +626,9 @@ async function calcStructureWidthHeight(structureId: number | undefined): Promis
     if (structure.width && structure.height) return [structure.width, structure.height];
 
     let structureTypeDescription =  structure.structureType.description;
+    // Mỗi bộ là một dòng riêng (cột quantity đã bị bỏ)
     structureComponents = await StructureComponentService.findByStructureId(structure.id)
-        .then(data => data?.filter(o => o != undefined))
-        .then(data => data?.map(o => {
-            let tempArr = [];
-            for (let i = 0; i < (o?.quantity ?? 0); i++) {
-                tempArr.push(o);
-            }
-            return tempArr;
-        })
-            .flat());
+        .then(data => data?.filter(o => o != undefined) as StructureComponent[] | undefined);
         // .then(data => data?.filter(o => o.structureClassification?.id != 0)) // components from variants are ignored
     structureComponentResults = structureComponents
         ?.map(o => o.structureComponent)
@@ -736,20 +733,13 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
     useEffect(() => {
         StructureService.findById(structureId).then(o => setStructure(o));
     }, [structureId]);
-    const [descriptionStructure, setDescriptionStructure] = useState<Structure | undefined>(undefined);
-    useEffect(() => {
-        StructureDescriptionService.findByStructureId(structure?.id)
-            .then(o => setDescriptionStructure(o?.descriptionStructure));
-    }, [structure]);
 
     const [structureComponents, setStructureComponents] = useState<StructureComponent[] | undefined>(undefined);
     const [structures, setStructures] = useState<Structure[] | undefined>(undefined);
 
     // load components when structureId changes
     useEffect(() => {
-        let fetchedId = descriptionStructure?.id ?? structureId;
-
-        // console.log("fetchedId: " + descriptionStructure?.id + " " + structureId);
+        let fetchedId = structureId;
 
         if (!fetchedId) { setStructureComponents(undefined); return; }
         StructureComponentService.findByStructureId(fetchedId)
@@ -758,7 +748,7 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
                 data?.sort((o1, o2) => (o1.id?.position ?? 0) - (o2.id?.position ?? 0)))
             .then(filtered => setStructureComponents(filtered ?? undefined))
             .catch(err => console.error(err));
-    }, [descriptionStructure?.id, structureId]);
+    }, [structureId]);
 
     // update structures when structureComponents changes
     useEffect(() => {
@@ -769,7 +759,7 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
         setStructures(arr);
     }, [structureComponents]);
 
-    let description = descriptionStructure?.structureType?.description ?? structure?.structureType?.description ?? 'null';
+    let description = structure?.structureType?.description ?? 'null';
 
     let structureIds = structures?.map(o => o.id).filter(o => o != undefined);
     const structureIdsKey = JSON.stringify(structureIds);
@@ -1148,27 +1138,25 @@ function splitStructureSequence(input: (string | number)[]): (string | number)[]
 
 async function adjustStructureTree(input: (string | number)[]): Promise<(string | number)[]> {
     let stTypeDes = input[0] as string;
-    let splitSequences = splitStructureSequence(input);
+    let splittedSequences = splitStructureSequence(input);
     let output: (string | number)[] = [stTypeDes];
 
     // base case
-    if (splitSequences.length <= 1) {
+    if (splittedSequences.length <= 1) {
         return input;
     }
 
     // console.log('input: ' + input);
 
-    let firstStTypeDes = splitSequences[0][0] as string;
-    // let secondStType = splitSequences[1][0] as string;
-    let firstStSequence = await adjustStructureTree(splitSequences[0].slice(1));
-    // let secondStSequence = await adjustStructureTree(splitSequences[1].slice(1));
+    let firstStTypeDes = splittedSequences[0][0] as string;
+    // let secondStTypeDes = splittedSequences[1][0] as string;
+    let firstStSequence = await adjustStructureTree(splittedSequences[0].slice(1));
+    // let secondStSequence = await adjustStructureTree(splittedSequences[1].slice(1));
     // let fetchedFromDb = false;
 
     if (firstStSequence.length == 0) {
         // here means firstStTypeDes is the only structure id instead of firstStSequence
         let tempId = Number.parseInt(firstStTypeDes, 10) as unknown as number;
-        tempId = await StructureDescriptionService.findByStructureId(tempId)
-            .then(o => o?.descriptionStructure?.id) ?? tempId;
         let tempStDesc = await StructureService.findById(tempId)
             .then(o => o?.structureType?.description);
         let tempStSequence = await StructureComponentService.findByStructureId(tempId)
@@ -1187,11 +1175,11 @@ async function adjustStructureTree(input: (string | number)[]): Promise<(string 
     let firstStSequences = splitStructureSequence([firstStTypeDes, ...firstStSequence]);
     // boolean isTheWrappingCompInSupportedRange =
 
-    output = [stTypeDes, ...splitSequences.flat()];
+    output = [stTypeDes, ...splittedSequences.flat()];
     // case 1
     if (wrapGroup.includes(stTypeDes) &&
         !structureTypes.includes(firstStTypeDes)) {
-            output = [stTypeDes, firstStTypeDes, ...splitSequences[1]];
+            output = [stTypeDes, firstStTypeDes, ...splittedSequences[1]];
     }
 
     // case 2
@@ -1202,22 +1190,42 @@ async function adjustStructureTree(input: (string | number)[]): Promise<(string 
 
         if (stTypeDes === '⿺' && firstStTypeDes === '⿰') {
             // 𥙩
-            if (findAdjustment(firstStTypeDes, '⿺', 0)) {
-                output = ['⿰', ...firstStSequences[0], '⿺', ...firstStSequences[1], ...splitSequences[1]];
+            if (!findAdjustment(firstStSequences[1] as unknown as string, '⿺', 0)) {
+                output = ['⿰', ...firstStSequences[0], '⿺', ...firstStSequences[1], ...splittedSequences[1]];
             }
             // 𢟚
-            else output = ['⿰', ...firstStSequences[0], '⿱', ...splitSequences[1], ...firstStSequences[1]];
+            else output = ['⿰', ...firstStSequences[0], '⿱', ...splittedSequences[1], ...firstStSequences[1]];
         }
         // 黙
-        else if (stTypeDes === '⿺' && firstStTypeDes === '⿱') output = ['⿱', '⿰', ...firstStSequences[0], ...splitSequences[1], ...firstStSequences[1]];
+        else if (stTypeDes === '⿺' && firstStTypeDes === '⿱') output = ['⿱', '⿰', ...firstStSequences[0], ...splittedSequences[1], ...firstStSequences[1]];
         // 穎
-        else if (stTypeDes === '⿹' && firstStTypeDes === '⿰') output = ['⿰', '⿱', ...firstStSequences[0], ...splitSequences[1], ...firstStSequences[1]];
+        else if (stTypeDes === '⿹' && firstStTypeDes === '⿰') output = ['⿰', '⿱', ...firstStSequences[0], ...splittedSequences[1], ...firstStSequences[1]];
         // 羅
-        else if (stTypeDes === '⿹' && firstStTypeDes === '⿱') output = ['⿱', ...firstStSequences[0], '⿰', ...splitSequences[1], ...firstStSequences[1]];
+        else if (stTypeDes === '⿹' && firstStTypeDes === '⿱') output = ['⿱', ...firstStSequences[0], '⿰', ...splittedSequences[1], ...firstStSequences[1]];
         // 修
-        else if (stTypeDes === '⿸' && firstStTypeDes === '⿰') output = ['⿰', ...firstStSequences[0], '⿱', ...firstStSequences[1], ...splitSequences[1]];
+        else if (stTypeDes === '⿸' && firstStTypeDes === '⿰') output = ['⿰', ...firstStSequences[0], '⿱', ...firstStSequences[1], ...splittedSequences[1]];
         //
-        else if (stTypeDes === '⿸' && firstStTypeDes === '⿱') output = ['⿱', ...firstStSequences[0], '⿰', ...firstStSequences[1], ...splitSequences[1]];
+        else if (stTypeDes === '⿸' && firstStTypeDes === '⿱') output = ['⿱', ...firstStSequences[0], '⿰', ...firstStSequences[1], ...splittedSequences[1]];
+        //
+        else if (stTypeDes === '⿽' && firstStTypeDes === '⿱') output = ['⿱', '⿰', ...splittedSequences[1], ...firstStSequences[0], ...firstStSequences[1]];
+        //
+        else if (stTypeDes === '⿽' && firstStTypeDes === '⿰') output = ['⿰', '⿱', ...splittedSequences[1], ...firstStSequences[0], ...firstStSequences[1]];
+        //
+        else if (stTypeDes === '⿴' && firstStTypeDes === '⿰') output = ['⿲', ...firstStSequences[0], ...splittedSequences[1], ...firstStSequences[1]];
+        //
+        else if (stTypeDes === '⿴' && firstStTypeDes === '⿱') output = ['⿳', ...firstStSequences[0], ...splittedSequences[1], ...firstStSequences[1]];
+        //
+        else if (stTypeDes === '⿵' && firstStTypeDes === '⿱') output = ['⿱', ...firstStSequences[0], '⿴', ...firstStSequences[1], ...splittedSequences[1]];
+        //
+        else if (stTypeDes === '⿷' && firstStTypeDes === '⿰') output = ['⿰', ...firstStSequences[0], '⿴', ...firstStSequences[1], ...splittedSequences[1]];
+        //
+        else if (stTypeDes === '⿷' && firstStTypeDes === '⿰') output = ['⿰', ...firstStSequences[0], '⿴', ...firstStSequences[1], ...splittedSequences[1]];
+        //
+        else if (stTypeDes === '⿶' && firstStTypeDes === '⿱') output = ['⿱', '⿴', ...firstStSequences[0], ...splittedSequences[1], ...firstStSequences[1]];
+        //
+        else if (stTypeDes === '⿼' && firstStTypeDes === '⿰') output = ['⿰', ...firstStSequences[0], '⿴', ...firstStSequences[1], ...splittedSequences[1]];
+
+        //⿰⿲⿱⿳⿸⿺⿹⿽⿵⿷⿶⿼⿴⿻
 
     }
 
@@ -1226,14 +1234,14 @@ async function adjustStructureTree(input: (string | number)[]): Promise<(string 
         wrapGroup.includes(firstStTypeDes)) {
         // console.log("case 3: " + stTypeDes + " " + firstStTypeDes);
         // 𱑐
-        if (stTypeDes === '⿺' && firstStTypeDes === '⿺') output = ['⿺', ...firstStSequences[0], '⿰', ...firstStSequences[1], ...splitSequences[1]];
+        if (stTypeDes === '⿺' && firstStTypeDes === '⿺') output = ['⿺', ...firstStSequences[0], '⿰', ...firstStSequences[1], ...splittedSequences[1]];
         // 逐 ⿶什
         else if (stTypeDes === '⿶' && firstStTypeDes === '⿺') {
-            output = ['⿺', ...firstStSequences[0], '⿰', ...splitSequences[1], ...firstStSequences[1]];
+            output = ['⿺', ...firstStSequences[0], '⿰', ...splittedSequences[1], ...firstStSequences[1]];
         }
         // suppose ⿹羅車
         else if (stTypeDes === '⿹' && firstStTypeDes === '⿹') {
-            output = ['⿱', ...firstStSequences[0], '⿹', ...firstStSequences[1], ...splitSequences[1]];
+            output = ['⿱', ...firstStSequences[0], '⿹', ...firstStSequences[1], ...splittedSequences[1]];
         }
     }
 

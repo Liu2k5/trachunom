@@ -15,6 +15,9 @@ public class CharacterDto {
     private Integer additionalStrokeNumber;
     private Integer totalStrokeNumber;
 
+    /** Xâu mô tả tự hình (IDS), ví dụ {@code ⿰氵木}. */
+    private String ids;
+
     public String getRadicalString() {
         try {
             return new String(Character.toChars(radical.getRadicalUnicode()));

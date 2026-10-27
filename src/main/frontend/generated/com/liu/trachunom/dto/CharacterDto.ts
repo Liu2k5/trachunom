@@ -4,6 +4,7 @@ interface CharacterDto {
     radical?: RadicalDto_1;
     additionalStrokeNumber?: number;
     totalStrokeNumber?: number;
+    ids?: string;
     radicalString?: string;
     radicalStringByUnicode?: string;
 }

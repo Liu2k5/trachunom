@@ -20,7 +20,6 @@ public class StructureComponentDto {
 //    private StructureClassificationDto structureClassification;
     private Long classificationId;
     private String classificationDescription;
-    private Integer quantity;
     private Integer position;
 }
 

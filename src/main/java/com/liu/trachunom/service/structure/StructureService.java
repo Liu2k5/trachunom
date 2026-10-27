@@ -14,6 +14,7 @@ import com.vaadin.hilla.crud.ListRepositoryService;
 import org.springframework.stereotype.Service;
 
 import com.liu.trachunom.entity.structure.Structure;
+import com.liu.trachunom.entity.character.CharacterX;
 import com.liu.trachunom.repository.StructureRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -27,7 +28,6 @@ public class StructureService extends ListRepositoryService<Structure, Long, Str
     private final StructureClassificationService structureClassificationService;
     private final StructureRepository structureRepository;
     private final StructureComponentService structureComponentService;
-    private final StructureDescriptionService structureDescriptionService;
     private final StructureComponentRepository structureComponentRepository;
 
     public Structure findById(Long id) {
@@ -94,13 +94,101 @@ public class StructureService extends ListRepositoryService<Structure, Long, Str
         return "";
     }
 
+    /**
+     * Xâu mô tả tự hình (IDS) của chữ thuộc cấu tạo này, lấy từ {@code character.ids}.
+     */
     public String getIds(Long id) {
-        try {
-            Structure description = structureDescriptionService.findByStructureId(id).getDescriptionStructure();
-            return getStructureSequence(description.getId());
-        } catch (Exception ignored) {
+        Structure structure = findById(id);
+        if (structure == null || structure.getCharacter() == null) {
+            return "";
         }
-        return "";
+        String ids = structure.getCharacter().getIds();
+        return ids != null ? ids.trim() : "";
+    }
+
+    /**
+     * Tính lại IDS từ dữ liệu cấu tạo (đệ quy theo các bộ con), không đọc {@code character.ids}.
+     * Dùng để backfill cột ids và để đối chiếu dữ liệu.
+     */
+    public String computeIds(Long id) {
+        return computeIds(findById(id), 0);
+    }
+
+    private static final int MAX_IDS_DEPTH = 32;
+
+    private String computeIds(Structure structure, int depth) {
+        if (structure == null || depth > MAX_IDS_DEPTH) {
+            return "";
+        }
+        // Cấu tạo không có structureType là chữ đơn (hoặc chữ tượng hình)
+        if (structure.getStructureType() == null) {
+            return structure.getCharacter() != null ? structure.getCharacter().getString() : "";
+        }
+
+        StringBuilder output = new StringBuilder(structure.getStructureType().getDescription());
+        List<StructureComponent> components = structureComponentService.findByStructureId(structure.getId())
+                .stream()
+                .sorted((o1, o2) -> Integer.compare(
+                        o1.getId() != null && o1.getId().getPosition() != null ? o1.getId().getPosition() : 0,
+                        o2.getId() != null && o2.getId().getPosition() != null ? o2.getId().getPosition() : 0))
+                .toList();
+        for (StructureComponent component : components) {
+            output.append(computeIds(component.getStructureComponent(), depth + 1));
+        }
+        return output.toString();
+    }
+
+    /** Cấu tạo gắn với một chữ (nếu chữ đó đã có cấu tạo). */
+    public Structure findByCharacter(CharacterX character) {
+        if (character == null || character.getUnicode() == null) {
+            return null;
+        }
+        List<Structure> structures = structureRepository.findByCharacter(character);
+        return structures.isEmpty() ? null : structures.get(0);
+    }
+
+    /**
+     * Tìm các cấu tạo khớp với xâu IDS người dùng đang soạn.
+     * <p>
+     * Thứ tự ưu tiên:
+     * <ol>
+     *   <li>{@code character.ids} khớp chính xác,</li>
+     *   <li>{@code character.ids} chứa chuỗi truy vấn (xâu ngắn nhất trước),</li>
+     *   <li>chuỗi ghép từ các bộ của Structure ({@link #getStructureSequence(Long)}) khớp chính xác — dùng cho
+     *       những chữ chưa có {@code character.ids}.</li>
+     * </ol>
+     */
+    public List<Structure> findByComposition(String ids, int limit) {
+        String query = ids == null ? "" : ids.trim();
+        if (query.isEmpty()) {
+            return List.of();
+        }
+        int max = Math.max(1, limit);
+
+        List<Structure> exactMatches = structureRepository.findByCharacterIdsExactly(query);
+        if (!exactMatches.isEmpty()) {
+            return exactMatches.stream().limit(max).toList();
+        }
+
+        List<Structure> containingMatches = structureRepository.findByCharacterIdsContaining(query);
+        if (!containingMatches.isEmpty()) {
+            return containingMatches.stream().limit(max).toList();
+        }
+
+        // Dự phòng: dựng chuỗi từ chính các bộ của Structure (giới hạn số cấu tạo quét để giữ tốc độ)
+        List<Structure> fallback = new ArrayList<>();
+        for (Structure structure : structureRepository.findAll()) {
+            if (fallback.size() >= max) {
+                break;
+            }
+            if (structure.getCharacter() == null || structure.getStructureType() == null) {
+                continue;
+            }
+            if (query.equals(getStructureSequence(structure.getId()))) {
+                fallback.add(structure);
+            }
+        }
+        return fallback;
     }
 
     public List<Structure> getAllVariantStructuresByStructureId(Long structureId) {

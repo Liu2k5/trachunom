@@ -7,14 +7,25 @@ export {
     GlyphAdjustment as GlyphAdjustment,
     findAdjustment as findAdjustment,
 };
-function GlyphAdjustment({structureId, structureType, fontSize, index}: {structureId: number, structureType: string, fontSize: [number, number], index: number}): JSX.Element | undefined {
+function GlyphAdjustment({structureId, structureType, fontSize, index, character: characterOverride}: {
+    structureId?: number,
+    structureType: string,
+    fontSize: [number, number],
+    index: number,
+    /** Khi đã biết chữ cần vẽ thì không cần tra cứu cấu tạo trong cơ sở dữ liệu. */
+    character?: string,
+}): JSX.Element | undefined {
     const [structure, setStructure] = useState<Structure | undefined>(undefined);
     useEffect(() => {
+        if (characterOverride || structureId == null) {
+            setStructure(undefined);
+            return;
+        }
         StructureService.findById(structureId).then(o => setStructure(o));
-    }, []);
-    let character = structure?.characterString ?? '';
+    }, [structureId, characterOverride]);
+    let character = characterOverride ?? structure?.characterString ?? '';
 
-    let adjustment = findAdjustment(character, structureType, index);
+    let adjustment = findAdjustment(character, structureType, index) || ['', 1, 1, 0, 0, 0, 0, 0, 0];
 
     // console.log('structureType ' + structureType + " " + adjustment);
 
@@ -58,7 +69,7 @@ function GlyphAdjustment({structureId, structureType, fontSize, index}: {structu
 }
 
 function findAdjustment(character: string, structureType: string, index: number):
-    [string, number, number, number, number, number, number, number, number] {
+    ([string, number, number, number, number, number, number, number, number] | undefined) {
     for (let i = 0; i < data.length; i++) {
         if (data[i][0] === character && data[i][1] === structureType && data[i][2] === index) {
             if (inSupportedCjkRange(character.codePointAt(0) ?? 0) &&
@@ -70,7 +81,7 @@ function findAdjustment(character: string, structureType: string, index: number)
     }
     // if (['⿸', '⿺', '⿵', '⿶'].includes(structureType)) return ['', 1, 1, 0, 0, 0, 0, 0, 0];
     // if (['⿹', '⿽', '⿵', '⿶'].includes(structureType)) return ['', 1, 0.5, 0, 0, 0, 0, 0, 0];
-    return ['', 1, 1, 0, 0, 0, 0, 0, 0];
+    return undefined;
 }
 
 // character, structureType, index, glyph, scaleX, scaleY, rightMove, bottomMove, blankStartX, blankStartY, blankEndX, blankEndY
