@@ -8,11 +8,9 @@ import com.liu.trachunom.entity.pronunciation.Pronunciation;
 import com.liu.trachunom.entity.structure.Structure;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
-@Repository
 public interface EntityRepository extends JpaRepository<EntityX, Long>, JpaSpecificationExecutor<EntityX> {
     List<EntityX> findByStructure_Character(CharacterX structureCharacter);
     List<EntityX> findByCompound(boolean compound);

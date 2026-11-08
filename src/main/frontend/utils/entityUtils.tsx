@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {CSSProperties, useEffect, useState} from 'react';
 import EntityX from "Frontend/generated/com/liu/trachunom/entity/entity/EntityX";
 import {
     EntityMapper,
@@ -25,6 +25,7 @@ import StructureComponent from "Frontend/generated/com/liu/trachunom/entity/stru
 import {findAdjustment, GlyphAdjustment} from "Frontend/utils/glyphAdjustment";
 import EntityEvolution from "Frontend/generated/com/liu/trachunom/entity/entity/EntityEvolution";
 import {inSupportedCjkRange} from "Frontend/utils/displayTroubleshooter";
+import {findCompositionMatches} from "Frontend/generated/CompositionEndpoint";
 
 export {
     HnomQngu,
@@ -35,6 +36,7 @@ export {
     DrawMeaningEvolution,
     DrawEntityYear,
     DrawStructureInitialiser as DrawStructure,
+    DrawStructure as DrawStructureNode,
     DrawStructureTree,
     ShowImage,
 };
@@ -736,6 +738,7 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
 
     const [structureComponents, setStructureComponents] = useState<StructureComponent[] | undefined>(undefined);
     const [structures, setStructures] = useState<Structure[] | undefined>(undefined);
+    const [idsStructureTokens, setIdsStructureTokens] = useState<(string | number)[] | null>(null);
 
     // load components when structureId changes
     useEffect(() => {
@@ -759,7 +762,35 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
         setStructures(arr);
     }, [structureComponents]);
 
-    let description = structure?.structureType?.description ?? 'null';
+    // Chữ không hiển thị: ưu tiên IDS của Character để tránh dùng component quan hệ
+    // cũ, ví dụ 礼 phải dùng ⿰礻乚 thay vì quan hệ ⿰礻乙.
+    useEffect(() => {
+        let cancelled = false;
+        const ids = structure?.character?.ids?.trim();
+        const unicode = structure?.character?.unicode;
+        if (!ids || unicode == null || inSupportedCjkRange(unicode)) {
+            setIdsStructureTokens(null);
+            return;
+        }
+
+        loadAllStructures()
+            .then(allStructures => {
+                if (!cancelled) {
+                    setIdsStructureTokens(idsToStructureTokens(ids, allStructures));
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setIdsStructureTokens(null);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [structure]);
+
+    let description = structure?.structureType?.description;
 
     let structureIds = structures?.map(o => o.id).filter(o => o != undefined);
     const structureIdsKey = JSON.stringify(structureIds);
@@ -773,48 +804,462 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
     // => 3: xu li khac nhau:
     // 𱑐 => cau tao long + cau tao ngang (辵 long (豕 va 什))
 
-    // console.log(structure?.character + " " + structureIdsKey + " " + loadingStructure + " " + loadingStructureComponents);
-    if (
-        !structure ||
-        // !structure?.character ||
-        !structureIdsKey) {
+    if (!structure) {
         return (<div></div>);
     }
 
-    // console.log(description);
-    // console.log(structureIds);
-    // output=  // ⿰ is default
-    // console.log("output: " + output);
-    let inSupportedCjkRangeResult = inSupportedCjkRange(structure?.character?.unicode ?? 0);
-    if (
-        // !structureTypeId
-        structure?.character && inSupportedCjkRangeResult
-    ) {
-        // console.log("entered this case");
+    // Bước 1: Structure đã xác định một CharacterX tồn tại -> hiển thị theo chữ đó
+    const character = structure.character;
+    if (character?.unicode != null) {
+        // Chữ nằm trong mức hiển thị CJK hiện tại: vẽ thẳng glyph
+        if (inSupportedCjkRange(character.unicode)) {
+            return <GlyphAdjustment structureId={structureId ?? 0} structureType={parentStructureType ?? ''} fontSize={fontSize} index={index} key={structureId}/>;
+        }
 
-        return <GlyphAdjustment structureId={structureId ?? 0} structureType={parentStructureType ?? ''} fontSize={fontSize} index={index} key={structureId}/>;
+        // Chữ quá mới so với mức hiển thị: dựng lại từ IDS của chính chữ đó
+        const ids = character.ids?.trim();
+        if (ids) {
+            if (idsStructureTokens) {
+                return (
+                    <div style={{display: 'flex'}}>
+                        <DrawStructureTree input={idsStructureTokens} fontSize={fontSize} key={JSON.stringify(idsStructureTokens)}/>
+                    </div>
+                );
+            }
+            // Có bộ lá chưa có Structure: vẽ trực tiếp từ các ký tự trong IDS
+            const idsTree = parseIdsRenderTree(ids);
+            if (idsTree) {
+                return (
+                    <div style={{display: 'flex'}}>
+                        <IdsRenderTree node={idsTree} widthEm={fontSize[0]} heightEm={fontSize[1]}/>
+                    </div>
+                );
+            }
+        }
     }
 
-    let output: (string | number)[] = [description ?? '⿰', ...(structureIds ?? [])];
+    // Bước 2: không có chữ (hoặc không dựng được từ IDS) -> dùng quan hệ cấu tạo
+    if (!structureIdsKey || !description || !structureTypes.includes(description)) {
+        return (<div></div>);
+    }
 
-    // console.log("entered the last case");
+    const output: (string | number)[] = [description, ...(structureIds ?? [])];
+
     return (
         <div
             style={{
                 display: 'flex',
             }}
         >
-            <DrawStructureTree input={output} fontSize={fontSize} key={structureIds?.at(0) ?? 0}/>
+            <DrawStructureTree input={output} fontSize={fontSize} key={JSON.stringify(output)}/>
         </div>
     );
 
 }
 
+/** Chữ đã có trong dữ liệu dùng để thay cho một cấu tạo. */
+type CompositionSubstitute = { character: string; structureId?: number };
+
+// Xâu IDS của mỗi structure (null = không giải được) — giữ lại để khỏi gọi lại nhiều lần
+const structureIdsCache = new Map<number, string | null>();
+// Kết quả tra chữ thay thế theo xâu IDS (null = không có chữ hiển thị được)
+const substituteCache = new Map<string, CompositionSubstitute | null>();
+let substituteCacheListenerAttached = false;
+let allStructuresPromise: Promise<Structure[]> | undefined;
+let idsTokenMapSource: Structure[] | undefined;
+let idsTokenMap: Map<number, number> | undefined;
+
+const idsOperandCount: Record<string, number> = {
+    '⿰': 2, '⿱': 2, '⿲': 3, '⿳': 3,
+    '⿸': 2, '⿺': 2, '⿹': 2, '⿽': 2,
+    '⿵': 2, '⿷': 2, '⿶': 2, '⿼': 2,
+    '⿴': 2, '⿻': 2,
+};
+
+function loadAllStructures(): Promise<Structure[]> {
+    if (!allStructuresPromise) {
+        allStructuresPromise = StructureService.findAll()
+            .then(list => (list ?? []).filter((item): item is Structure => item != null));
+    }
+    return allStructuresPromise;
+}
+
+/** Đổi IDS của Character thành token StructureTree bằng các cấu tạo của từng lá. */
+function idsToStructureTokens(ids: string, structures: Structure[]): (string | number)[] | null {
+    if (idsTokenMapSource !== structures) {
+        const byUnicode = new Map<number, number>();
+        structures.forEach(structure => {
+            const unicode = structure.character?.unicode;
+            if (unicode != null && structure.id != null && !byUnicode.has(unicode)) {
+                byUnicode.set(unicode, structure.id);
+            }
+        });
+        idsTokenMapSource = structures;
+        idsTokenMap = byUnicode;
+    }
+    const byUnicode = idsTokenMap as Map<number, number>;
+
+    const tokens = Array.from(ids);
+    const cursor = {index: 0};
+    const read = (): (string | number)[] | null => {
+        const token = tokens[cursor.index++];
+        if (!token) {
+            return null;
+        }
+        const count = idsOperandCount[token];
+        if (count == null) {
+            const structureId = byUnicode.get(token.codePointAt(0) ?? -1);
+            return structureId == null ? null : [structureId];
+        }
+
+        const result: (string | number)[] = [token];
+        for (let index = 0; index < count; index++) {
+            const child = read();
+            if (!child) {
+                return null;
+            }
+            result.push(...child);
+        }
+        return result;
+    };
+
+    const result = read();
+    return result && cursor.index === tokens.length ? result : null;
+}
+
+/** Cây IDS dùng khi một bộ lá chưa có Structure nên không dựng được DrawStructureTree. */
+type IdsRenderNode =
+    | {kind: 'leaf'; character: string}
+    | {kind: 'operator'; operator: string; children: IdsRenderNode[]};
+
+/** Vị trí ô trong của các cấu tạo bao — giống bảng dùng trong DrawStructureTree. */
+const idsWrapLayout: Record<string, {justify: 'start' | 'center' | 'end'; align: 'start' | 'center' | 'end'}> = {
+    '⿸': {justify: 'end', align: 'end'},
+    '⿺': {justify: 'end', align: 'start'},
+    '⿹': {justify: 'start', align: 'end'},
+    '⿽': {justify: 'start', align: 'start'},
+    '⿵': {justify: 'center', align: 'end'},
+    '⿷': {justify: 'end', align: 'center'},
+    '⿶': {justify: 'center', align: 'start'},
+    '⿼': {justify: 'start', align: 'center'},
+    '⿴': {justify: 'center', align: 'center'},
+};
+
+function parseIdsRenderTree(ids: string): IdsRenderNode | null {
+    const tokens = Array.from(ids);
+    const cursor = {index: 0};
+    const read = (): IdsRenderNode | null => {
+        const token = tokens[cursor.index++];
+        if (!token) {
+            return null;
+        }
+        const operandCount = idsOperandCount[token];
+        if (operandCount == null) {
+            return {kind: 'leaf', character: token};
+        }
+        const children: IdsRenderNode[] = [];
+        for (let childIndex = 0; childIndex < operandCount; childIndex++) {
+            const child = read();
+            if (!child) {
+                return null;
+            }
+            children.push(child);
+        }
+        return {kind: 'operator', operator: token, children};
+    };
+
+    const root = read();
+    return root && cursor.index === tokens.length ? root : null;
+}
+
+/**
+ * Vẽ cây IDS bằng chính các ký tự thành phần (không cần dữ liệu Structure),
+ * dùng GlyphAdjustment để hình dạng khớp với những khu vực khác.
+ */
+function IdsRenderTree({node, widthEm, heightEm, parentOperator, index}: {
+    node: IdsRenderNode;
+    widthEm: number;
+    heightEm: number;
+    parentOperator?: string;
+    index?: number;
+}): JSX.Element {
+    const centred: CSSProperties = {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        lineHeight: 1,
+        overflow: 'visible',
+    };
+
+    if (node.kind === 'leaf') {
+        const boxScale: [number, number] = [heightEm > 0 ? widthEm / heightEm : 1, 1];
+        const glyph = parentOperator
+            ? <GlyphAdjustment
+                character={node.character}
+                structureType={parentOperator}
+                index={index ?? -1}
+                fontSize={boxScale}
+            />
+            : node.character;
+        return (
+            <div style={{...centred, width: `${widthEm}em`, height: `${heightEm}em`}}>
+                <div style={{display: 'inline-block', fontSize: `${heightEm}em`, lineHeight: 1, whiteSpace: 'nowrap'}}>
+                    {glyph}
+                </div>
+            </div>
+        );
+    }
+
+    const children = node.children;
+    const box: CSSProperties = {
+        position: 'relative',
+        width: `${widthEm}em`,
+        height: `${heightEm}em`,
+    };
+    const wrap = idsWrapLayout[node.operator];
+
+    if (wrap) {
+        const innerWidthEm = widthEm / 2;
+        const innerHeightEm = heightEm / 2;
+        const leftEm = wrap.justify === 'start'
+            ? 0
+            : wrap.justify === 'center'
+                ? (widthEm - innerWidthEm) / 2
+                : widthEm - innerWidthEm;
+        const topEm = wrap.align === 'start'
+            ? 0
+            : wrap.align === 'center'
+                ? (heightEm - innerHeightEm) / 2
+                : heightEm - innerHeightEm;
+        return (
+            <div style={box}>
+                <div style={{position: 'absolute', inset: 0}}>
+                    <IdsRenderTree node={children[0]} widthEm={widthEm} heightEm={heightEm} parentOperator={node.operator} index={0}/>
+                </div>
+                {children[1] && (
+                    <div style={{position: 'absolute', left: `${leftEm}em`, top: `${topEm}em`, width: `${innerWidthEm}em`, height: `${innerHeightEm}em`}}>
+                        <IdsRenderTree node={children[1]} widthEm={innerWidthEm} heightEm={innerHeightEm} parentOperator={node.operator} index={1}/>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    if (node.operator === '⿻') {
+        return (
+            <div style={box}>
+                {children.map((child, childIndex) => (
+                    <div key={childIndex} style={{position: 'absolute', inset: 0}}>
+                        <IdsRenderTree node={child} widthEm={widthEm} heightEm={heightEm} parentOperator={node.operator} index={childIndex}/>
+                    </div>
+                ))}
+            </div>
+        );
+    }
+
+    const vertical = verticalGroup.includes(node.operator);
+    const share = children.length > 0 ? 1 / children.length : 1;
+    return (
+        <div style={box}>
+            {children.map((child, childIndex) => {
+                const childWidthEm = vertical ? widthEm : widthEm * share;
+                const childHeightEm = vertical ? heightEm * share : heightEm;
+                const position: CSSProperties = vertical
+                    ? {position: 'absolute', left: 0, top: `${childIndex * childHeightEm}em`}
+                    : {position: 'absolute', top: 0, left: `${childIndex * childWidthEm}em`};
+                return (
+                    <div key={childIndex} style={position}>
+                        <IdsRenderTree node={child} widthEm={childWidthEm} heightEm={childHeightEm} parentOperator={node.operator} index={childIndex}/>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+/** Đổi mức hiển thị CJK thì phải xét lại xem chữ nào còn hiển thị được. */
+function attachSubstituteCacheListener() {
+    if (substituteCacheListenerAttached || typeof window === 'undefined') {
+        return;
+    }
+    substituteCacheListenerAttached = true;
+    window.addEventListener('cjkExtChanged', () => substituteCache.clear());
+}
+
+/**
+ * Xâu IDS của một cấu tạo: ưu tiên IDS của chính cấu tạo con (đã được chuẩn hoá
+ * trong Character), sau đó mới dựng từ quan hệ StructureComponent làm fallback.
+ */
+async function resolveStructureIds(structureId: number | undefined, depth = 0): Promise<string | null> {
+    if (!structureId || depth > 8) {
+        return null;
+    }
+    if (structureIdsCache.has(structureId)) {
+        return structureIdsCache.get(structureId) ?? null;
+    }
+
+    let ids: string | null = null;
+    try {
+        const structure = await StructureService.findById(structureId);
+        const known = structure?.character?.ids?.trim();
+        if (known) {
+            ids = known;
+        }
+        const operator = structure?.structureType?.description;
+        const components = structure?.id != null
+            ? await StructureComponentService.findByStructureId(structure.id)
+            : undefined;
+        const childStructureIds = (components ?? [])
+            .filter(o => o != null)
+            .sort((o1, o2) => (o1.id?.position ?? 0) - (o2.id?.position ?? 0))
+            .map(o => o.structureComponent?.id)
+            .filter((id): id is number => id != null);
+        if (!ids && operator && childStructureIds.length > 0) {
+            const childIds: string[] = [];
+            for (const childStructureId of childStructureIds) {
+                const childIdsValue = await resolveStructureIds(childStructureId, depth + 1);
+                if (!childIdsValue) {
+                    childIds.length = 0;
+                    break;
+                }
+                childIds.push(childIdsValue);
+            }
+            if (childIds.length === childStructureIds.length) {
+                ids = operator + childIds.join('');
+            }
+        }
+
+    } catch {
+        ids = null;
+    }
+
+    structureIdsCache.set(structureId, ids);
+    return ids;
+}
+
+/** Xâu IDS của một dãy token [ký tự bao, bộ 1, bộ 2, …]; null nếu có bộ chưa giải được. */
+async function resolveTokenTreeIds(input: (string | number)[]): Promise<string | null> {
+    if (input.length === 0) {
+        return null;
+    }
+    if (input.length === 1 && !structureTypes.includes(input[0] as string)) {
+        return resolveStructureIds(input[0] as number);
+    }
+    const operator = input[0] as string;
+    if (!structureTypes.includes(operator)) {
+        return null;
+    }
+    const childIdList: string[] = [];
+    for (const child of splitStructureSequence(input)) {
+        const childIds = await resolveTokenTreeIds(child);
+        if (!childIds) {
+            return null;
+        }
+        childIdList.push(childIds);
+    }
+    return childIdList.length > 0 ? operator + childIdList.join('') : null;
+}
+
+/**
+ * Kiểm tra đệ quy một cấu tạo: nếu các bộ con giải được thành một xâu IDS trùng khít
+ * với chữ đã có trong dữ liệu và chữ đó hiển thị được ở mức CJK hiện tại thì dùng chữ đó.
+ */
+async function resolveTreeSubstitute(input: (string | number)[]): Promise<CompositionSubstitute | null> {
+    // Bộ đơn đã được vẽ bằng chính ký tự của nó, chỉ cần xét cấu tạo có ký tự bao
+    if (input.length < 2 || !structureTypes.includes(input[0] as string)) {
+        return null;
+    }
+    attachSubstituteCacheListener();
+
+    const ids = await resolveTokenTreeIds(input);
+    if (!ids) {
+        return null;
+    }
+    if (substituteCache.has(ids)) {
+        return substituteCache.get(ids) ?? null;
+    }
+
+    let substitute: CompositionSubstitute | null = null;
+    try {
+        const matches = await findCompositionMatches(ids, 8);
+        for (const match of matches ?? []) {
+            if (!match || !match.exact || !match.character) {
+                continue;
+            }
+            const codePoint = match.unicode ?? match.character.codePointAt(0);
+            // Chữ quá mới so với mức hiển thị thì giữ nguyên bản dựng từ các bộ
+            if (codePoint == null || !inSupportedCjkRange(codePoint)) {
+                continue;
+            }
+            substitute = {character: match.character, structureId: match.structureId};
+            break;
+        }
+    } catch {
+        substitute = null;
+    }
+
+    substituteCache.set(ids, substitute);
+    return substitute;
+}
+
+/** Vẽ chữ đã có thay cho một cấu tạo, giữ đúng khung kích thước của cấu tạo đó. */
+function SubstitutedGlyph({substitute, fontSize}: {substitute: CompositionSubstitute, fontSize: [number, number]}): JSX.Element {
+    const [widthEm, heightEm] = fontSize;
+    const box = {
+        width: `${widthEm}em`,
+        height: `${heightEm}em`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'visible',
+        lineHeight: 1,
+    } as const;
+
+    if (substitute.structureId != null) {
+        // Dùng lại bộ dựng chữ của ứng dụng để hình dạng khớp với nơi khác
+        return (
+            <div style={{...box}} title={`Cấu tạo này đã có chữ: ${substitute.character}`}>
+                <DrawStructure
+                    structureId={substitute.structureId}
+                    fontSize={[1, 1]}
+                    parentStructureType={''}
+                    index={-1}
+                />
+            </div>
+        );
+    }
+
+    // Chữ có ids nhưng chưa có cấu tạo: hiển thị thẳng ký tự
+    return (
+        <div style={{...box}} title={`Cấu tạo này đã có chữ: ${substitute.character}`}>
+            <span
+                style={{
+                    fontSize: `${heightEm}em`,
+                    lineHeight: 1,
+                    whiteSpace: 'nowrap',
+                    transform: `scaleX(${heightEm > 0 ? widthEm / heightEm : 1})`,
+                }}
+            >
+                {substitute.character}
+            </span>
+        </div>
+    );
+}
+
 function DrawStructureTree({input, fontSize}: {input: (string | number)[], fontSize: [number, number]}): JSX.Element {
-    // console.log("input: " + input);
-    // let structureType = input[0] as string;
+    // console.log('input: ' + input);
     const [structureType, setStructureType] = useState<string>("null");
     const inputKey = JSON.stringify(input);
+    // Cấu tạo này (hoặc cấu tạo con bên trong) đã có chữ hiển thị được trong dữ liệu
+    const [substitute, setSubstitute] = useState<CompositionSubstitute | null | undefined>(undefined);
+    useEffect(() => {
+        let cancelled = false;
+        setSubstitute(undefined);
+        resolveTreeSubstitute(input)
+            .then(result => { if (!cancelled) setSubstitute(result); })
+            .catch(() => { if (!cancelled) setSubstitute(null); });
+        return () => { cancelled = true; };
+    }, [inputKey]);
     const [splitSequences, setSplitSequences]= useState<(string | number)[][]>([]);
     const [adjustedStructureSequences, setAdjustedStructureSequences] = useState<(string | number)[]>([]);
     useEffect(() => {
@@ -896,6 +1341,11 @@ function DrawStructureTree({input, fontSize}: {input: (string | number)[], fontS
 
     if (!sizeList || !splitSequences || sizeList.length !== splitSequences.length || totalSize[0] === 0 || totalSize[1] === 0 || !firstStructure) {
         return <div style={{ width: fontSize[0] + 'em', height: fontSize[1] + 'em' }} ></div>;
+    }
+
+    // Kiểm tra đệ quy đã tìm ra chữ hiển thị được cho cấu tạo này: vẽ thẳng chữ đó
+    if (substitute) {
+        return <SubstitutedGlyph substitute={substitute} fontSize={fontSize}/>;
     }
 
     // rescale width/height to 100% for the opposite structure type (vertical versus horizontal)
@@ -1157,14 +1607,29 @@ async function adjustStructureTree(input: (string | number)[]): Promise<(string 
     if (firstStSequence.length == 0) {
         // here means firstStTypeDes is the only structure id instead of firstStSequence
         let tempId = Number.parseInt(firstStTypeDes, 10) as unknown as number;
-        let tempStDesc = await StructureService.findById(tempId)
-            .then(o => o?.structureType?.description);
-        let tempStSequence = await StructureComponentService.findByStructureId(tempId)
+        const tempStructure = await StructureService.findById(tempId);
+        let tempStDesc = tempStructure?.structureType?.description;
+
+        // Ưu tiên IDS của chữ cho cấu tạo con: cột ids đã được chuẩn hoá
+        // (礼 -> ⿰礻乚), còn StructureComponent có thể còn dạng cũ (礻 + 乙).
+        const knownIds = tempStructure?.character?.ids?.trim();
+        const idsTokens = knownIds
+            ? idsToStructureTokens(knownIds, await loadAllStructures())
+            : null;
+
+        const componentSequence = await StructureComponentService.findByStructureId(tempId)
             .then(data => data?.filter(o => o != undefined))
             .then(data => data?.map(o => o.structureComponent))
             .then(data => data?.filter(o => o != undefined))
             .then(data => data?.map(o => o.id))
             .then(data => data?.filter(o => o != undefined));
+
+        let tempStSequence = componentSequence as (string | number)[] | undefined;
+        if (idsTokens && idsTokens.length > 1) {
+            tempStDesc = idsTokens[0] as string;
+            tempStSequence = idsTokens.slice(1);
+        }
+
         if (tempStDesc && tempStSequence) {
             firstStTypeDes = tempStDesc;
             firstStSequence = tempStSequence;

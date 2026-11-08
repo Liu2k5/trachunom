@@ -71,11 +71,24 @@ function GlyphAdjustment({structureId, structureType, fontSize, index, character
 function findAdjustment(character: string, structureType: string, index: number):
     ([string, number, number, number, number, number, number, number, number] | undefined) {
     for (let i = 0; i < data.length; i++) {
-        if (data[i][0] === character && data[i][1] === structureType && data[i][2] === index) {
-            if (inSupportedCjkRange(character.codePointAt(0) ?? 0) &&
-                (data[i][3] === '' || inSupportedCjkRange(data[i][3].codePointAt(0) ?? 0))) {
-                return [data[i][3], data[i][4], data[i][5], data[i][6], data[i][7],
-                    data[i][8], data[i][9], data[i][10], data[i][11]];
+        if (
+            data[i][0] === character && 
+            (
+                data[i][1].includes(structureType) && 
+                (
+                    data[i][2] === index ||
+                    data[i][2] === -1
+                ))
+            ) {
+            if (
+                inSupportedCjkRange(character.codePointAt(0) ?? 0) &&
+                (
+                    data[i][3] === '' || 
+                    inSupportedCjkRange(data[i][3].codePointAt(0) ?? 0))) {
+                return [
+                    data[i][3], data[i][4], data[i][5], 
+                    data[i][6], data[i][7], data[i][8], 
+                    data[i][9], data[i][10], data[i][11]];
             }
         }
     }
@@ -84,34 +97,43 @@ function findAdjustment(character: string, structureType: string, index: number)
     return undefined;
 }
 
+// index = -1 means any index, 0 means first, 1 means second, etc.
 // character, structureType, index, glyph, scaleX, scaleY, rightMove, bottomMove, blankStartX, blankStartY, blankEndX, blankEndY
 const data: [string, string, number, string, number, number, number, number, number, number, number, number][] = [
     // ⿰⿲⿱⿳⿸⿺⿹⿽⿵⿷⿶⿼⿴⿻
     // as default font on each os displays these single radicals differently in position of a square
     // (centre or leftmost), it is recommended to adjust the compound characters to prevent it,
     // like 礼 in lieu of 礻
-    ['扌', '⿰',   0, '把', 2,   1, 0.33,   0,  0.73,   0,1.1,  1.1],
-    ['礻', '⿰',   0, '礼', 2,   1,0.2,   0, 0.7, 0.0,1.75,  1.1],
-    ['衤', '⿰',   0, '补', 2,   1,0.15,   0, 0.75, 0.0,1.1,  1.0],
-    ['氵', '⿰',   0, '泪', 2,   1,0.33,   0, 0.7, 0.0,1.0 ,  1.0],
-    ['飠', '⿰',   0, '飴', 2,   1,0.25,   0, 0.7, 0.0,1.1 ,  1.0],
+    ['丶', '⿱',   0,   '',   1,   3,   0,    0,    0,   0,  0,    0],
+    ['一', '⿱⿳',   -1,   '', 1,   3,   0,    0,    0,   0,  0,    0],
+
+    ['亻', '⿰',   0, '似',   3,   1, 0.33,   0, 0.67,   0.1,1.1,  1.1],
+    ['扌', '⿰',   0, '把',   2,   1, 0.33,   0, 0.73,   0,1.1,  1.1],
+    ['礻', '⿰',   0, '礼',   2,   1,  0.2,   0,  0.7, 0.0,1.75,  1.1],
+    ['衤', '⿰',   0, '补',   2,   1, 0.15,   0, 0.75, 0.0,1.1,  1.0],
+    ['氵', '⿰',   0, '泪',   2,   1, 0.33,   0,  0.7, 0.0,1.0 ,  1.0],
+    ['飠', '⿰',   0, '飴',   2,   1, 0.25,   0,  0.7, 0.0,1.1 ,  1.0],
+    ['貝', '⿰',   0, '財',   2,   1, 0.25,   0,  0.7, 0.0,1.1 ,  1.0],
+    ['金', '⿰',   0, '鉑',   2,   1, 0.25,   0,  0.7, 0.0,1.1 ,  1.0],
+
     // ['礻', '⿰',   0,   '', 2.5,   1,0.,   0, 0.75, 0.0,1.25,  1],
-    ['彳', '⿰',   0,  '' , 2,   1,   0,   0,    0,   0,   0,    0],
-    ['女', '⿰',   0, '如', 2,   1,0.25,   0, 0.75, 0.0,1.25,  1.1],
+    ['彳', '⿰',   0,  '' ,   2,   1,   0,   0,    0,   0,   0,    0],
+    ['女', '⿰',   0, '如',   2,   1,0.25,   0, 0.75, 0.0,1.25,  1.1],
     ['米', '⿰',   0, '粑', 2.5,   1,0.25,   0, 0.68, 0.0,1.25,  1.1],
-    ['口', '⿰',   0, '叫', 2,   1,0.25,   0, 0.7, 0.0,1.5,  1.1],
-    ['日', '⿰',   0, '时', 2.75,   1,0.30,   0, 0.7, 0.0,1.5,  1.1],
+    ['口', '⿰',   0, '叫',   2,   1,0.25,   0,  0.7, 0.0,1.5,  1.1],
+    ['日', '⿰',   0, '时',2.75,   1,0.30,   0,  0.7, 0.0,1.5,  1.1],
     // ['日', '⿱',   0, '旦', 1,  1.5,   0,   0,    0,   0,   0,   0],
-    ['日', '⿱',   1, '昔', 1,  1.67,   0, -0.25,    0,   0,   1,   0.3],
-    ['罒', '⿱',   0,   '', 1,   2,   0,   0.25,    0,   0,   0,   0],
-    ['⻗', '⿱',   0,   '', 1,   2,   0,   0.25,    0,   0,   0,   0],
-    ['艹', '⿱',   0,   '', 1, 2.5,   0,   0.25,    0,   0,   0,   0],
+    ['日', '⿱',   1, '昔',   1,  1.67,   0, -0.25,    0,   0,   1,   0.3],
+    ['罒', '⿱',   0,   '',   1,   2,   0,   0.25,    0,   0,   0,   0],
+    ['⻗', '⿱',   0,   '',   1,   2,   0,   0.25,    0,   0,   0,   0],
+    ['艹', '⿱',   0,   '',   1, 2.5,   0,   0.25,    0,   0,   0,   0],
 
     ['彳', '⿲',   0,  '' , 1.5,   1,   0,   0,    0,   0,   0,    0],
     ['米', '⿲',   1, '粑', 2.5,   1,0.25,   0, 0.68, 0.0,1.25,  1.1],
-    ['爫', '⿱',   0, '',   1,   2,   0.,   0.25,    0,   0,   0,   0],
+    ['爫', '⿱',   0, '',     1,   2,   0.,   0.25,    0,   0,   0,   0],
 
-    ['乚', '⿺',   0,'礼' , 2,   1,   -0.25,   0,   0,   0,   0.25,   1],
+    ['乚', '⿺',   0,'礼' ,   2,   1,   -0.25,   0,   0,   0,   0.25,   1],
+    ['巴', '⿺',   0,'𠀧' ,   1,   1,   0,   0, 0.5,   0,   1,0.75],
     ['辶', '⿺',   0,  '' ,   1,   1,   0,   0,   0,   0,   0,   0],
     ['囗', '⿴',   0,  '' ,   1,   1,   0,   0, 0.1, 0.1, 0.9, 0.9],
     ['门', '⿵',   0,  '' ,   1,   1,   0,   0, 0.1, 0.3, 0.9, 1.0],

@@ -637,6 +637,10 @@ const CharactersTabContent = () => {
     const [seletedTradSimpStandardDto, setSelectedTradSimpStandardDto] = useState<any>(null);
     const [characters, setCharacters] = useState<Character[]>([]);
     const [tradSimpStandards, setTradSimpStandards] = useState<TradSimpStandard[]>([]);
+    // Ô dán ký tự để tra nhanh trong bảng bên dưới
+    const [pastedCharacter, setPastedCharacter] = useState('');
+    const [pastedCharacterMessage, setPastedCharacterMessage] = useState('');
+    const [pastedCharacterError, setPastedCharacterError] = useState(false);
 
     useEffect(() => {
         EntityMapper.toCharacterDto(selectedCharacter ?? undefined).then(dto => setSelectedCharacterDto(dto))
@@ -658,6 +662,50 @@ const CharactersTabContent = () => {
         refreshCharacterTrigger();
         refreshTradSimpStandardTrigger();
     }, []);
+
+    /** Dán một ký tự vào ô tìm kiếm để chọn đúng dòng trong bảng bên dưới. */
+    const selectCharacterByText = (text: string) => {
+        setPastedCharacter(text);
+
+        const firstCharacter = Array.from(text.trim())[0];
+        if (!firstCharacter) {
+            setPastedCharacterMessage('');
+            setPastedCharacterError(false);
+            return;
+        }
+
+        const unicode = firstCharacter.codePointAt(0);
+        if (unicode == null) {
+            return;
+        }
+        const codePointLabel = 'U+' + unicode.toString(16).toUpperCase().padStart(4, '0');
+
+        const localMatch = characters.find(character => character.unicode === unicode);
+        if (localMatch) {
+            setSelectedCharacter(localMatch);
+            setPastedCharacterError(false);
+            setPastedCharacterMessage(`Đã chọn ${firstCharacter} (${codePointLabel})`);
+            return;
+        }
+
+        CharacterService.findByUnicode(unicode)
+            .then(found => {
+                if (found) {
+                    setSelectedCharacter(found);
+                    setPastedCharacterError(false);
+                    setPastedCharacterMessage(`Đã chọn ${firstCharacter} (${codePointLabel})`);
+                } else {
+                    setSelectedCharacter(null);
+                    setPastedCharacterError(true);
+                    setPastedCharacterMessage(`Chưa có chữ ${firstCharacter} (${codePointLabel}) trong dữ liệu`);
+                }
+            })
+            .catch(error => {
+                console.error('Error finding character by unicode:', error);
+                setPastedCharacterError(true);
+                setPastedCharacterMessage('Không tra được ký tự này');
+            });
+    };
 
     const deleteCharacterRenderer = ({item}: {item: Character }) => {
         const handleDelete = async () => {
@@ -744,6 +792,30 @@ const CharactersTabContent = () => {
             }}
         >
             <div>
+                {/* Ô dán ký tự: chọn nhanh đúng chữ cần sửa mà không phải dò trong bảng */}
+                <div style={{ marginBottom: 'var(--lumo-space-m)' }}>
+                    <TextField
+                        label='Dán ký tự để tìm'
+                        placeholder='Ví dụ: 𡗶'
+                        value={pastedCharacter}
+                        clearButtonVisible
+                        onValueChanged={(event: any) => selectCharacterByText(event.detail.value ?? '')}
+                        style={{width: '100%', maxWidth: '320px'}}
+                    />
+                    {pastedCharacterMessage && (
+                        <div
+                            style={{
+                                marginTop: '4px',
+                                fontSize: '13px',
+                                color: pastedCharacterError
+                                    ? 'var(--lumo-error-text-color)'
+                                    : 'var(--lumo-secondary-text-color)',
+                            }}
+                        >
+                            {pastedCharacterMessage}
+                        </div>
+                    )}
+                </div>
                 <AutoGrid
                     service={CharacterService}
                     items={characters}
@@ -1954,8 +2026,16 @@ const EntityTabContent = () => {
     }), [evolutions]);
 
     useEffect(() => {
-        EntityMapper.toEntityDto(selectedEntity ?? undefined).then(dto => setSelectedEntityDto(dto))
-    }, [selectedEntity]);
+        if (!selectedEntity?.id) {
+            setSelectedEntityDto(null);
+            return;
+        }
+
+        const matchingDto = entityDtos.find(entity => entity.id === selectedEntity.id);
+        if (matchingDto) {
+            setSelectedEntityDto(matchingDto);
+        }
+    }, [selectedEntity, entityDtos]);
 
     useEffect(refreshEntityTrigger, []);
 
@@ -2188,10 +2268,20 @@ const EntityTabContent = () => {
         );
     };
 
-    const handleUpdateSelectedEntity = async (id: number) => {
+    const handleUpdateSelectedEntity = (entityDto: EntityDto | null | undefined) => {
+        setSelectedEntityDto(entityDto ?? null);
+        const id = entityDto?.id;
+        if (id == null) {
+            setSelectedEntity(null);
+            return;
+        }
+
         EntityService.findById(id)
-            .then(ent => setSelectedEntity(ent))
-            .catch(err => console.error('Error fetching entity by id:', err));
+            .then(entity => setSelectedEntity(entity ?? null))
+            .catch(error => {
+                console.error('Error fetching entity by id:', error);
+                setSelectedEntity(null);
+            });
     };
 
     const entityGridService = useMemo(() => ({
@@ -2213,12 +2303,11 @@ const EntityTabContent = () => {
                     )}
                     onValueChanged={(e) => {
                         const raw = e.detail.value;
-                        const id = (raw == null || raw === '') ? undefined : Number(raw);
-                        if (id == null || isNaN(id)) {
-                            setSelectedEntity(null);
-                        } else {
-                            handleUpdateSelectedEntity(id);
-                        }
+                        const id = raw == null || raw === '' ? undefined : Number(raw);
+                        const entityDto = id == null || Number.isNaN(id)
+                            ? undefined
+                            : entityDtos.find(entity => entity.id === id);
+                        handleUpdateSelectedEntity(entityDto);
                     }}
                 />
                 <AutoGrid
@@ -2226,7 +2315,7 @@ const EntityTabContent = () => {
                     items={entityDtos}
                     model={EntityDtoModel as any}
                     selectedItems={[selectedEntityDto]}
-                    onActiveItemChanged={i => handleUpdateSelectedEntity(i.detail.value?.id ?? 0)}
+                    onActiveItemChanged={i => handleUpdateSelectedEntity(i.detail.value)}
                     columnOptions={{
                         id: { filterable: false },
                         structureString: { header: 'Cấu tạo' },

@@ -139,15 +139,15 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
         if (character != null) {
             results.addAll(findByCharacter(character));
         }
-        // results.addAll(
-        //     findAll().stream()
-        //     .filter(entity ->
-        //         entity.getStructure() != null &&
-        //         query.length() >= 2 &&
-        //         (structureService.getStructureSequence(entity.getStructure().getId()).contains(query) ||
-        //         structureService.getIds(entity.getStructure().getId()).contains(query)))
-        //     .toList()
-        // );
+        results.addAll(
+            findAll().stream()
+            .filter(entity ->
+                entity.getStructure() != null &&
+                query.length() >= 2 &&
+                (structureService.getStructureSequence(entity.getStructure().getId()).equals(query) ||
+                structureService.getIds(entity.getStructure().getId()).equals(query)))
+            .toList()
+        );
 
         QuocNgu quocNgu = quocNguService.findByDescription(query);
         List<Pronunciation> pronunciations = pronunciationService.findByQuocNgu(quocNgu);
@@ -203,7 +203,7 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
     }
 
     public List<EntityX> findVariants(EntityX entity) {
-        if (entity == null || entity.isCompound() || entity.getStructure() == null || entity.getStructure().getCharacter() == null) {
+        if (entity == null || entity.isCompound()) {
             return List.of();
         }
         return findAll().stream()

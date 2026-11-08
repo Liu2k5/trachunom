@@ -2,7 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import type {CSSProperties} from 'react';
 import type Structure from 'Frontend/generated/com/liu/trachunom/entity/structure/Structure';
 import {StructureService} from 'Frontend/generated/endpoints';
-import {DrawStructure, DrawStructureTree} from 'Frontend/utils/entityUtils';
+import {DrawStructure, DrawStructureNode, DrawStructureTree} from 'Frontend/utils/entityUtils';
 import {GlyphAdjustment} from 'Frontend/utils/glyphAdjustment';
 
 export {
@@ -11,7 +11,10 @@ export {
     parseComposition,
     isCompositionComplete,
     collectCompositionLeaves,
+    collectCompositionSubIds,
     countCompositionLeaves,
+    applySubstitutions,
+    nodeToIds,
     CompositionPreview,
 };
 
@@ -123,8 +126,8 @@ function findLeafMetrics(character: string, index: Map<number, Structure>): Stru
         structureId: structure.id,
         width: structure.width ?? 1,
         height: structure.height ?? 1,
-        innerWidth: structure.innerWidth ?? (structure.width ?? 1) / (3/2),
-        innerHeight: structure.innerHeight ?? (structure.height ?? 1) / (3/2),
+        innerWidth: structure.innerWidth ?? (structure.width ?? 1) / (4/3),
+        innerHeight: structure.innerHeight ?? (structure.height ?? 1) / (4/3),
     };
 }
 
@@ -283,6 +286,59 @@ function countCompositionLeaves(node: CompositionNode | null): number {
     return collectCompositionLeaves(node).length;
 }
 
+/** Xâu IDS tiền tố của một nút; rỗng khi nhánh còn ô trống (công thức đang gõ dở). */
+function nodeToIds(node: CompositionNode): string {
+    if (node.kind === 'leaf') {
+        return node.character;
+    }
+    if (node.kind === 'empty') {
+        return '';
+    }
+    return node.operator + node.children.map(child => nodeToIds(child)).join('');
+}
+
+/**
+ * Xâu IDS của mọi cấu tạo con, gốc đứng đầu (thứ tự duyệt trước).
+ * Cấu tạo còn ô trống bị bỏ qua vì chưa đủ bộ để tra chữ.
+ */
+function collectCompositionSubIds(node: CompositionNode | null, output: string[] = []): string[] {
+    if (!node || node.kind !== 'compound') {
+        return output;
+    }
+    const ids = nodeToIds(node);
+    if (ids) {
+        output.push(ids);
+    }
+    node.children.forEach(child => collectCompositionSubIds(child, output));
+    return output;
+}
+
+/**
+ * Thay các cấu tạo con đã có chữ trong dữ liệu (ids trùng khớp) bằng chính chữ đó,
+ * để phần xem trước vẽ lại đúng hình chữ đã định nghĩa thay vì ghép từ các bộ.
+ */
+function applySubstitutions(
+    node: CompositionNode | null,
+    substitutions?: Map<string, string>
+): CompositionNode | null {
+    if (!node || !substitutions || substitutions.size === 0) {
+        return node;
+    }
+    if (node.kind !== 'compound') {
+        return node;
+    }
+    const ids = nodeToIds(node);
+    const substitute = ids ? substitutions.get(ids) : undefined;
+    if (substitute) {
+        return {kind: 'leaf', character: substitute};
+    }
+    return {
+        kind: 'compound',
+        operator: node.operator,
+        children: node.children.map(child => applySubstitutions(child, substitutions) ?? child),
+    };
+}
+
 /** Cấu tạo đã đầy đủ chưa — còn ô trống nghĩa là người dùng đang gõ dở. */
 function isCompositionComplete(node: CompositionNode | null): boolean {
     if (!node) {
@@ -374,28 +430,37 @@ function MeasuredNodeView({measured, widthEm, heightEm, parentOperator, index}: 
     }
 
     if (node.kind === 'leaf') {
-        // Có dữ liệu cấu tạo thì vẽ bằng DrawStructure, chưa có thì dùng GlyphAdjustment
+        // Có dữ liệu cấu tạo thì vẽ bằng DrawStructure, chưa có thì dùng GlyphAdjustment.
+        // Truyền ký tự bao, vị trí và độ lớn ô xuống để GlyphAdjustment dùng đúng bảng
+        // hiệu chỉnh như những khu vực khác (DrawStructureTree): fontSize là kích thước ô
+        // tính theo bội số của cỡ chữ gốc.
+        const glyphBoxScale: [number, number] = [heightEm > 0 ? widthEm / heightEm : 1, 1];
         const glyph = measured.metrics
-            ? <DrawStructure structureId={measured.metrics.structureId} key={measured.metrics.structureId}/>
+            ? <DrawStructureNode
+                structureId={measured.metrics.structureId}
+                parentStructureType={parentOperator ?? ''}
+                index={index ?? -1}
+                fontSize={glyphBoxScale}
+                key={measured.metrics.structureId}
+            />
             : parentOperator
                 ? <GlyphAdjustment
                     structureType={parentOperator}
                     index={index ?? 0}
-                    fontSize={[1, 1]}
+                    fontSize={glyphBoxScale}
                     character={node.character}
                 />
                 : node.character;
-        // Ô có thể không vuông (ví dụ nửa trái của ⿰): chữ cao bằng ô và bị bóp theo chiều rộng
-        const squeezeX = heightEm > 0 ? widthEm / heightEm : 1;
         return (
             <div style={{...centred, ...box}}>
                 <div
                     style={{
                         display: 'inline-block',
+                        // Chữ gốc cao bằng ô; GlyphAdjustment bên trong tự co giãn
+                        // theo chiều rộng ô nên không cần bóp thêm ở đây.
                         fontSize: `${heightEm}em`,
                         lineHeight: 1,
                         whiteSpace: 'nowrap',
-                        transform: `scaleX(${squeezeX})`,
                     }}
                 >
                     {glyph}
@@ -521,7 +586,12 @@ function MeasuredNodeView({measured, widthEm, heightEm, parentOperator, index}: 
 }
 
 /** Dựng hình chữ từ chuỗi mô tả cấu tạo, dùng kích thước cấu tạo thật trong cơ sở dữ liệu. */
-function CompositionPreview({expression, sizeEm = 6}: { expression: string | null | undefined; sizeEm?: number }): JSX.Element {
+function CompositionPreview({expression, sizeEm = 6, substitutions}: {
+    expression: string | null | undefined;
+    sizeEm?: number;
+    /** Xâu IDS của cấu tạo con -> chữ đã có trong dữ liệu, dùng để hiển thị thay thế. */
+    substitutions?: Map<string, string>;
+}): JSX.Element {
     const [structures, setStructures] = useState<Structure[]>([]);
 
     // Nạp dữ liệu cấu tạo một lần
@@ -546,9 +616,14 @@ function CompositionPreview({expression, sizeEm = 6}: { expression: string | nul
     }, []);
 
     const structureIndex = useMemo(() => buildStructureIndex(structures), [structures]);
+    // Cấu tạo con nào đã có chữ tương ứng thì dùng luôn chữ đó
+    const tree = useMemo(
+        () => applySubstitutions(parseComposition(expression), substitutions),
+        [expression, substitutions]
+    );
     const measured = useMemo(
-        () => measureComposition(parseComposition(expression), structureIndex),
-        [expression, structureIndex]
+        () => measureComposition(tree, structureIndex),
+        [tree, structureIndex]
     );
 
     if (!measured) {
@@ -586,7 +661,7 @@ function CompositionPreview({expression, sizeEm = 6}: { expression: string | nul
     // các bộ con chia trọn khung này nên luôn bám sát lề (không giữ kích thước gốc).
     // Ưu tiên DrawStructureTree: bộ dựng chữ của entityUtils lo phần đo kích thước
     // (aggregateStructureTreeWidthHeight) và căn chỉnh glyph (GlyphAdjustment).
-    const tokens = toStructureTokens(parseComposition(expression), structureIndex);
+    const tokens = toStructureTokens(tree, structureIndex);
 
     return (
         <div

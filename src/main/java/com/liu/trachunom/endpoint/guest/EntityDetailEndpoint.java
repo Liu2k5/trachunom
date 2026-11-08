@@ -107,9 +107,9 @@ public class EntityDetailEndpoint {
         List<EntityX> synonyms = entityService.findSynonyms(entity);
         dto.setSynonyms(entityMapper.toEntityDtoList(synonyms));
 
-        // Get variances
-        List<EntityX> variances = entityService.findVariants(entity);
-        dto.setVariants(entityMapper.toEntityDtoList(variances));
+        // Get variants
+        List<EntityX> variants = entityService.findVariants(entity);
+        dto.setVariants(entityMapper.toEntityDtoList(variants));
 
         // Get examples
         List<Example> examples = exampleService.findByEntityId(id);
@@ -142,10 +142,10 @@ public class EntityDetailEndpoint {
         return entityMapper.toEntityDto(entity);
     }
 
-    public List<EntityDto> getVariancesByEntityId(Long entityId) {
+    public List<EntityDto> getVariantsByEntityId(Long entityId) {
         EntityX entity = entityService.findById(entityId);
-        List<EntityX> variances = entityService.findVariants(entity);
-        return entityMapper.toEntityDtoList(variances);
+        List<EntityX> variants = entityService.findVariants(entity);
+        return entityMapper.toEntityDtoList(variants);
     }
 
     public List<EntityDto> getSynonymsByEntityId(Long entityId) {

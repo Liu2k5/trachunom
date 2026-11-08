@@ -230,10 +230,10 @@ export default function EntityDetailView() {
                         </section>
                     )}
 
-                    {/* Variances */}
+                    {/* Variants */}
                     {entity.variants && entity.variants.length > 0 && (
                         <section style={{marginBottom: 'var(--lumo-space-l)'}}>
-                            <h2 className="section-title">Biến thể</h2>
+                            <h2 className="section-title">Dị thể</h2>
                             <div style={{display: 'flex', flexWrap: 'wrap', gap: 'var(--lumo-space-m)', fontSize: '2em'}}>
                                 {entity.variants.map(variant =>
                                     variant ? (

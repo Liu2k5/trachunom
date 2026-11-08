@@ -100,7 +100,7 @@ public class StructureService extends ListRepositoryService<Structure, Long, Str
     public String getIds(Long id) {
         Structure structure = findById(id);
         if (structure == null || structure.getCharacter() == null) {
-            return "";
+            return computeIds(id);
         }
         String ids = structure.getCharacter().getIds();
         return ids != null ? ids.trim() : "";
