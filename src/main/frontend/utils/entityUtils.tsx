@@ -819,7 +819,15 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
         // Chữ quá mới so với mức hiển thị: dựng lại từ IDS của chính chữ đó
         const ids = character.ids?.trim();
         if (ids) {
-            if (idsStructureTokens) {
+            const idsCharacters = Array.from(ids);
+
+            // IDS chỉ gồm đúng một chữ, không có ký tự bao (ví dụ "爫"):
+            // DrawStructureTree cần toán tử ở đầu nên sẽ vẽ ra khung rỗng.
+            if (idsCharacters.length === 1) {
+                return <GlyphAdjustment character={idsCharacters[0]} structureType={parentStructureType ?? ''} fontSize={fontSize} index={index}/>;
+            }
+
+            if (idsStructureTokens && idsStructureTokens.length > 1) {
                 return (
                     <div style={{display: 'flex'}}>
                         <DrawStructureTree input={idsStructureTokens} fontSize={fontSize} key={JSON.stringify(idsStructureTokens)}/>

@@ -926,16 +926,20 @@ const StructureTabContent = () => {
     const [refreshComponentsTrigger, setRefreshComponentsTrigger] = useState(false);
     const [refreshTrigger, setRefreshTrigger] = useState(false);
     // const [refreshStructureComponentsTrigger, setRefreshStructureComponentTrigger] = useState(false);
-    const refreshStructureTrigger = () => {
-        StructureService.findAll()
+    const refreshStructureTrigger = (): Promise<Structure[]> => {
+        return StructureService.findAll()
             .then((list: (Structure | undefined)[] | undefined) => {
                 const tempList: Structure[] = [];
                 list?.forEach((structure) => {
                     if (structure) tempList.push(structure);
                 });
                 setStructures(tempList);
+                return tempList;
             })
-            .catch((error) => console.error('Error fetching structures:', error));
+            .catch((error) => {
+                console.error('Error fetching structures:', error);
+                return [] as Structure[];
+            });
     };
     const refreshStructureComponentsTrigger = () => {
         if (!selectedStructure?.id) {
@@ -1025,6 +1029,13 @@ const StructureTabContent = () => {
                 .then(dtos => setStructureDtos(dtos));
         }
     }, [structures]);
+
+    // ComboBox phải trỏ đúng instance nằm trong danh sách items, nếu không nó sẽ không
+    // hiển thị được lựa chọn (và lệch với dòng đang chọn trong bảng bên dưới).
+    const selectedStructureOption = useMemo(
+        () => (structureDtos ?? []).find(dto => dto?.id != null && dto.id === selectedStructure?.id) ?? null,
+        [structureDtos, selectedStructure]
+    );
 
     const [structureComponents, setStructureComponents] = useState<StructureComponent[] | undefined | null>(null);
     useEffect(() => {
@@ -1132,13 +1143,13 @@ const StructureTabContent = () => {
                     itemLabelPath="characterWithPronunciationsString"
                     itemValuePath="id"
                     items={structureDtos || []}
-                    selectedItem={selectedStructureDto}
+                    selectedItem={selectedStructureOption}
                     renderer={item =>
                         <span>{item.item.characterWithPronunciationsString}</span>}
                     onValueChanged={(e) => {
                         const raw = e.detail.value;
                         const id = (raw == null || raw === '') ? undefined : Number(raw);
-                        if (id == null || isNaN(id)) {
+                        if (id == null || Number.isNaN(id)) {
                             setSelectedStructure(null);
                         } else {
                             setSelectedStructure(structures?.find(s => s.id === id) ?? null);
@@ -1175,9 +1186,12 @@ const StructureTabContent = () => {
                     onSubmitSuccess={() => {
                         // setSelectedStructureDto(null);
 
-                        refreshStructureTrigger();
-                        StructureService.findById(selectedStructureDto?.id)
-                            .then(data => setSelectedStructure(data));
+                        // Chọn lại đúng instance trong danh sách vừa nạp để bảng và
+                        // ComboBox cùng trỏ về một object (giữ được highlight)
+                        const savedId = selectedStructureDto?.id;
+                        refreshStructureTrigger().then(list => {
+                            setSelectedStructure(list.find(structure => structure.id === savedId) ?? null);
+                        });
 
                         setRefreshTrigger(!refreshTrigger);
                     }}
@@ -1807,13 +1821,19 @@ const MeaningTabContent = () => {
                     onValueChanged={(e) => {
                         const raw = e.detail.value;
                         const id = (raw == null || raw === '') ? undefined : Number(raw);
-                        if (id == null || isNaN(id)) {
+                        if (id == null || Number.isNaN(id)) {
                             setSelectedExplanation(null);
-                        } else {
-                            ExplanationService.findById(id)
-                                .then(exp => setSelectedExplanation(exp))
-                                .catch(err => console.error('Error fetching explanation by id:', err));
+                            return;
                         }
+                        // Dùng đúng object trong danh sách để ComboBox và bảng không lệch nhau
+                        const localMatch = explanations.find(explanation => explanation.id === id);
+                        if (localMatch) {
+                            setSelectedExplanation(localMatch);
+                            return;
+                        }
+                        ExplanationService.findById(id)
+                            .then(exp => setSelectedExplanation(exp ?? null))
+                            .catch(err => console.error('Error fetching explanation by id:', err));
                     }}
                 />
                 <AutoGrid
@@ -1843,6 +1863,7 @@ const MeaningTabContent = () => {
                 <ComboBox
                     label="Tìm ý nghĩa"
                     items={meanings || []}
+                    selectedItem={selectedMeaning}
                     itemValuePath='id'
                     itemLabelPath='explanationsString'
                     renderer={(item) => (
@@ -1851,13 +1872,19 @@ const MeaningTabContent = () => {
                     onValueChanged={(e) => {
                         const raw = e.detail.value;
                         const id = (raw == null || raw === '') ? undefined : Number(raw);
-                        if (id == null || isNaN(id)) {
+                        if (id == null || Number.isNaN(id)) {
                             setSelectedMeaning(null);
-                        } else {
-                            MeaningService.findById(id)
-                                .then(meaning => setSelectedMeaning(meaning))
-                                .catch(err => console.error('Error fetching meaning by id:', err));
+                            return;
                         }
+                        // Dùng đúng object trong danh sách để ComboBox và bảng không lệch nhau
+                        const localMatch = meanings.find(meaning => meaning.id === id);
+                        if (localMatch) {
+                            setSelectedMeaning(localMatch);
+                            return;
+                        }
+                        MeaningService.findById(id)
+                            .then(meaning => setSelectedMeaning(meaning ?? null))
+                            .catch(err => console.error('Error fetching meaning by id:', err));
                     }}
                 />
                 <AutoGrid
@@ -2581,8 +2608,13 @@ const ExampleTabContent = () => {
     }, []);
 
     useEffect(() => {
-        EntityEndpoint.findAll().then(entities => entities?.filter(entity => entity !== undefined))
-            .then(entities => setEntities(entities as EntityDto[]))
+        // EntityEndpoint trả EntityX, cần map sang EntityDto để ComboBox có qnguString/hnomString
+        EntityEndpoint.findAll()
+            .then(list => list?.filter(entity => entity !== undefined) as EntityX[])
+            .then(list => EntityMapper.toEntityDtoList(list))
+            .then(promises => Promise.all(promises ?? []))
+            .then(dtos => dtos.filter(dto => dto != null) as EntityDto[])
+            .then(dtos => setEntities(dtos))
             .catch(error => console.error('Error fetching entities:', error));
     }, []);
 
@@ -2839,8 +2871,13 @@ const AdditionTabContent = () => {
     }, [selectedImage]);
     const [entities, setEntities] = useState<EntityDto[]>([]);
     useEffect(() => {
-        EntityEndpoint.findAll().then(data => data?.filter(entity => entity !== undefined))
-            .then(data => setEntities(data || []))
+        // EntityEndpoint trả EntityX, cần map sang EntityDto để ComboBox có qnguString/hnomString
+        EntityEndpoint.findAll()
+            .then(list => list?.filter(entity => entity !== undefined) as EntityX[])
+            .then(list => EntityMapper.toEntityDtoList(list))
+            .then(promises => Promise.all(promises ?? []))
+            .then(dtos => dtos.filter(dto => dto != null) as EntityDto[])
+            .then(dtos => setEntities(dtos))
             .catch(error => console.error('Error fetching entities:', error));
     }, []);
 
