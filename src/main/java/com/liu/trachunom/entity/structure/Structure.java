@@ -29,10 +29,8 @@ public class Structure {
     @JoinColumn(name = "structure_type_id")
     private StructureType structureType;
 
-    private Double width;
-    private Double height;
-    private Double innerWidth;
-    private Double innerHeight;
+    // Kích thước cấu tạo (width, height, innerWidth, innerHeight) đã chuyển sang
+    // frontend: src/main/frontend/utils/structureMetricsTable.ts
 
     public String getCharacterString() {
         try {

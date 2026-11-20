@@ -13,10 +13,8 @@ public class StructureDto {
     private Long id;
     private CharacterDto character;
     private Long structureTypeId;
-    private Double width;
-    private Double height;
-    private Double innerWidth;
-    private Double innerHeight;
+    // Kích thước cấu tạo (width, height, innerWidth, innerHeight) đã chuyển sang
+    // frontend: src/main/frontend/utils/structureMetricsTable.ts
     private String characterString;
     private String characterWithPronunciationsString;
 }

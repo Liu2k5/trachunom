@@ -26,6 +26,7 @@ import {findAdjustment, GlyphAdjustment} from "Frontend/utils/glyphAdjustment";
 import EntityEvolution from "Frontend/generated/com/liu/trachunom/entity/entity/EntityEvolution";
 import {inSupportedCjkRange} from "Frontend/utils/displayTroubleshooter";
 import {normalizeIdsComponents} from "Frontend/utils/idsUtils";
+import {findStructureMetrics} from "Frontend/utils/structureMetricsTable";
 import {findCompositionMatches} from "Frontend/generated/CompositionEndpoint";
 
 export {
@@ -623,10 +624,13 @@ async function calcStructureWidthHeight(structureId: number | undefined): Promis
 
     structure = await StructureService.findById(structureId);
 
+    // Kích thước cấu tạo giờ nằm trong bảng frontend (utils/structureMetricsTable)
+    const metrics = findStructureMetrics(structure?.characterString);
+
     // console.log(structureId + " " + structure?.structureType?.description + " " + structure?.characterString);
     // case of chu tuong hinh
-    if (!structure?.structureType) return [structure?.width ?? 1, structure?.height ?? 1];
-    if (structure.width && structure.height) return [structure.width, structure.height];
+    if (!structure?.structureType) return [metrics?.width ?? 1, metrics?.height ?? 1];
+    if (metrics?.width && metrics?.height) return [metrics.width, metrics.height];
 
     let structureTypeDescription =  structure.structureType.description;
     // Mỗi bộ là một dòng riêng (cột quantity đã bị bỏ)
@@ -684,8 +688,9 @@ async function aggregateStructureWidthHeight(structureTypeDescription: string, r
 
         let innerSize: [number, number] = [0, 0];
         if (wrapGroup.includes(structureTypeDescription)) {
-            await StructureEndpoint.findStructureById(firstCompId)
-                .then(data =>  innerSize = [data?.innerWidth ?? 0, data?.innerHeight ?? 0])
+            const firstComponentMetrics = await StructureService.findById(firstCompId)
+                .then(data => findStructureMetrics(data?.characterString));
+            innerSize = [firstComponentMetrics?.innerWidth ?? 0, firstComponentMetrics?.innerHeight ?? 0];
         }
 
         if (!wrapCentreGroup.includes(structureTypeDescription)) {
@@ -1347,8 +1352,10 @@ function DrawStructureTree({input, fontSize}: {input: (string | number)[], fontS
 
     // always is from the first component in wrapping structures
     // if the first component of the wrapping structure is already defined in the database
-    let innerPercentSize = [(firstStructure?.innerWidth ?? 1) / (firstStructure?.width ?? 1) * fontSize[0],
-        (firstStructure?.innerHeight ?? 1) / (firstStructure?.height ?? 1) * fontSize[1]];
+    // (kích thước giờ lấy từ bảng frontend utils/structureMetricsTable)
+    const firstStructureMetrics = findStructureMetrics(firstStructure?.characterString);
+    let innerPercentSize = [(firstStructureMetrics?.innerWidth ?? 1) / (firstStructureMetrics?.width ?? 1) * fontSize[0],
+        (firstStructureMetrics?.innerHeight ?? 1) / (firstStructureMetrics?.height ?? 1) * fontSize[1]];
 
     if (!sizeList || !splitSequences || sizeList.length !== splitSequences.length || totalSize[0] === 0 || totalSize[1] === 0 || !firstStructure) {
         return <div style={{ width: fontSize[0] + 'em', height: fontSize[1] + 'em' }} ></div>;

@@ -4,6 +4,7 @@ import type Structure from 'Frontend/generated/com/liu/trachunom/entity/structur
 import {StructureService} from 'Frontend/generated/endpoints';
 import {DrawStructure, DrawStructureNode, DrawStructureTree} from 'Frontend/utils/entityUtils';
 import {GlyphAdjustment} from 'Frontend/utils/glyphAdjustment';
+import {findStructureMetrics} from 'Frontend/utils/structureMetricsTable';
 
 export {
     COMPOSITION_OPERATORS,
@@ -122,12 +123,16 @@ function findLeafMetrics(character: string, index: Map<number, Structure>): Stru
     if (structure?.id == null) {
         return undefined;
     }
+    // Kích thước lấy từ bảng metrics ở frontend, không còn lưu trong CSDL
+    const metrics = findStructureMetrics(character);
+    const width = metrics?.width ?? 1;
+    const height = metrics?.height ?? 1;
     return {
         structureId: structure.id,
-        width: structure.width ?? 1,
-        height: structure.height ?? 1,
-        innerWidth: structure.innerWidth ?? (structure.width ?? 1) / (4/3),
-        innerHeight: structure.innerHeight ?? (structure.height ?? 1) / (4/3),
+        width,
+        height,
+        innerWidth: metrics?.innerWidth ?? width / (4/3),
+        innerHeight: metrics?.innerHeight ?? height / (4/3),
     };
 }
 

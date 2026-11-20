@@ -1209,18 +1209,8 @@ const StructureTabContent = () => {
                                 );
                             }
                         },
-                        width: {
-                            label: 'Rộng',
-                        },
-                        height: {
-                            label: 'Cao',
-                        },
-                        innerWidth: {
-                            label: 'Rộng trong',
-                        },
-                        innerHeight: {
-                            label: 'Cao trong',
-                        },
+                        // Kích thước cấu tạo (width/height/innerWidth/innerHeight) đã chuyển
+                        // sang frontend: src/main/frontend/utils/structureMetricsTable.ts
                     }}
                     onSubmitError={error => window.alert('Lỗi khi lưu cấu tạo: ' + error.error.message)}
                     hiddenFields={['character', 'characterWithPronunciationsString']}
