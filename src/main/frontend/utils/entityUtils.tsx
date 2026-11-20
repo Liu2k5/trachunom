@@ -25,6 +25,7 @@ import StructureComponent from "Frontend/generated/com/liu/trachunom/entity/stru
 import {findAdjustment, GlyphAdjustment} from "Frontend/utils/glyphAdjustment";
 import EntityEvolution from "Frontend/generated/com/liu/trachunom/entity/entity/EntityEvolution";
 import {inSupportedCjkRange} from "Frontend/utils/displayTroubleshooter";
+import {normalizeIdsComponents} from "Frontend/utils/idsUtils";
 import {findCompositionMatches} from "Frontend/generated/CompositionEndpoint";
 
 export {
@@ -766,7 +767,8 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
     // cũ, ví dụ 礼 phải dùng ⿰礻乚 thay vì quan hệ ⿰礻乙.
     useEffect(() => {
         let cancelled = false;
-        const ids = structure?.character?.ids?.trim();
+        // Chuẩn hoá bộ phận (雨 -> ⻗ ở trên, 金 -> 釒 ở trái, …) ngay khi nhận ids
+        const ids = normalizeIdsComponents(structure?.character?.ids);
         const unicode = structure?.character?.unicode;
         if (!ids || unicode == null || inSupportedCjkRange(unicode)) {
             setIdsStructureTokens(null);
@@ -817,7 +819,8 @@ function DrawStructure({ structureId, fontSize , parentStructureType, index}: { 
         }
 
         // Chữ quá mới so với mức hiển thị: dựng lại từ IDS của chính chữ đó
-        const ids = character.ids?.trim();
+        // (đã chuẩn hoá dạng bộ phận theo vị trí, ví dụ 雨 -> ⻗ khi ở trên)
+        const ids = normalizeIdsComponents(character.ids);
         if (ids) {
             const idsCharacters = Array.from(ids);
 
@@ -1620,7 +1623,8 @@ async function adjustStructureTree(input: (string | number)[]): Promise<(string 
 
         // Ưu tiên IDS của chữ cho cấu tạo con: cột ids đã được chuẩn hoá
         // (礼 -> ⿰礻乚), còn StructureComponent có thể còn dạng cũ (礻 + 乙).
-        const knownIds = tempStructure?.character?.ids?.trim();
+        // normalizeIdsComponents đổi tiếp các bộ phận chung chung theo vị trí.
+        const knownIds = normalizeIdsComponents(tempStructure?.character?.ids) || null;
         const idsTokens = knownIds
             ? idsToStructureTokens(knownIds, await loadAllStructures())
             : null;
