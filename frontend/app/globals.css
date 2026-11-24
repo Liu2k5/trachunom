@@ -1,11 +1,24 @@
 :root {
     --wiki-border: #a2a9b1;
     --wiki-heading: #202122;
+    --wiki-text: #202122;
+    --wiki-muted: #54595d;
+    --wiki-panel: #f8f9fa;
+}
+
+/* Giao diện tối: dùng chung cookie với Bootstrap (data-bs-theme) */
+[data-bs-theme='dark'] {
+    --wiki-border: #43464a;
+    --wiki-heading: #eaecf0;
+    --wiki-text: #dfe3e8;
+    --wiki-muted: #a2a9b1;
+    --wiki-panel: #27292d;
 }
 
 body {
-    color: #202122;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: var(--wiki-text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+        'Noto Sans CJK SC', 'Noto Serif CJK SC', 'Source Han Sans SC', sans-serif;
 }
 
 h1,
@@ -30,6 +43,68 @@ h2 {
     margin-bottom: 0.75rem;
 }
 
+/* Tiêu đề mục kèm nút hành động bên phải (ví dụ: Hướng dẫn đọc) */
+.section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--wiki-border);
+    margin-top: 1.75rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.2rem;
+}
+
+.section-head h2 {
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* Bảng hướng dẫn đọc sơ đồ cấu tạo */
+.structure-guide__panel {
+    flex-basis: 100%;
+    order: 3;
+    margin-top: 0.5rem;
+    background: var(--wiki-panel);
+    border: 1px solid var(--wiki-border);
+    font-size: 0.88rem;
+}
+
+.structure-guide__swatch {
+    display: inline-block;
+    width: 0.85rem;
+    height: 0.85rem;
+    margin-right: 0.4rem;
+    border-radius: 2px;
+    vertical-align: -0.1em;
+}
+
+.structure-guide__swatch--semantic {
+    background: #d73333;
+}
+
+.structure-guide__swatch--phonetic {
+    background: #2f6fdb;
+}
+
+.structure-guide__swatch--other {
+    background: #8a8f94;
+}
+
+.structure-guide__operators {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.15rem 0.9rem;
+}
+
+.structure-guide__operator {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+}
+
 .wiki-lead {
     font-size: 1.02rem;
     line-height: 1.65;
@@ -37,7 +112,7 @@ h2 {
 
 .wiki-infobox {
     border: 1px solid var(--wiki-border);
-    background: #f8f9fa;
+    background: var(--wiki-panel);
     font-size: 0.9rem;
     width: 100%;
 }
@@ -45,12 +120,25 @@ h2 {
 .wiki-infobox th {
     width: 40%;
     font-weight: 600;
-    color: #54595d;
+    color: var(--wiki-muted);
+    vertical-align: top;
+}
+
+/* Bảng thông tin chữ cạnh hình chữ: không viền, không nền */
+.wiki-info-table th {
+    width: 40%;
+    font-weight: 600;
+    color: var(--wiki-muted);
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.wiki-info-table td {
     vertical-align: top;
 }
 
 .nom-char-large {
-    font-size: 4rem;
+    font-size: 4.75rem;
     line-height: 1.1;
 }
 
@@ -62,6 +150,130 @@ h2 {
 .nom-ids {
     font-size: 1.4rem;
     letter-spacing: 0.1em;
+    /* Dùng font của trang để có glyph cho các ký tự bao ⿰ ⿱ … */
+    font-family: inherit;
+}
+
+/* Chữ Hán Nôm kèm chú thích âm đọc phía trên (tương đương HnomQngu bản cũ) */
+.nom-glyph {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+    vertical-align: middle;
+}
+
+.nom-glyph__qngu {
+    font-size: 0.62em;
+    transform: scaleX(0.55);
+    transform-origin: 50% 50%;
+    white-space: nowrap;
+    min-height: 1em;
+}
+
+.nom-glyph__hnom {
+    font-size: 1.05em;
+}
+
+.nom-glyph--sm {
+    font-size: 1rem;
+}
+
+.nom-glyph--md {
+    font-size: 1.6rem;
+}
+
+.nom-glyph--lg {
+    font-size: 3.6rem;
+}
+
+.nom-glyph--unattested {
+    color: var(--wiki-muted);
+}
+
+/* Hình chữ vẽ lại từ cấu tạo (chữ chưa có mã Unicode) */
+.nom-shape {
+    display: inline-block;
+    line-height: 1;
+    vertical-align: middle;
+}
+
+.nom-shape__pending {
+    display: inline-block;
+    min-width: 1em;
+}
+
+.nom-shape__missing {
+    color: var(--wiki-muted);
+}
+
+.nom-glyph-link {
+    text-decoration: none;
+    color: inherit;
+}
+
+.nom-glyph-link:hover {
+    text-decoration: none;
+    color: #3366cc;
+}
+
+/* Sơ đồ cấu tạo (tương đương AnalyseStructure bản cũ) */
+.struct-node {
+    display: flex;
+    flex-direction: column;
+    /* Ô chữ và hàng bộ con kéo hết bề ngang của mắt */
+    align-items: stretch;
+    width: 100%;
+    max-width: 100%;
+}
+
+.struct-node__char {
+    display: block;
+    width: 100%;
+    min-width: 2em;
+    padding: 0.1em 0.4em;
+    border-radius: 2px;
+    color: #fff;
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+}
+
+a.struct-node__char:hover {
+    color: #fff;
+    text-decoration: underline;
+}
+
+/* Chữ gốc: nền trong suốt, chỉ là khung nét đứt bao quanh cả chữ */
+.struct-node--root > .struct-node__char {
+    width: auto;
+    min-width: 2.5em;
+    margin: 0 auto;
+    color: inherit;
+    background: transparent;
+    border: 1px dashed var(--wiki-border);
+}
+
+.struct-node--semantic > .struct-node__char {
+    background: #d73333;
+}
+
+.struct-node--phonetic > .struct-node__char {
+    background: #2f6fdb;
+}
+
+.struct-node--other > .struct-node__char {
+    background: #8a8f94;
+}
+
+.struct-node__children {
+    display: grid;
+    gap: 2px;
+    margin-top: 2px;
+    /* Chia đều toàn bộ bề ngang cho các bộ con theo số lá */
+    width: 100%;
 }
 
 .wiki-list a {
@@ -70,4 +282,127 @@ h2 {
 
 .wiki-list a:hover {
     text-decoration: underline;
+}
+
+/* Danh sách thực thể nằm ngang: nhấn nhanh = mở trang, nhấn giữ = tooltip ý nghĩa */
+.entity-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.9rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+/* Dùng cho câu ví dụ: các từ đứng sát nhau hơn */
+.entity-strip--tight {
+    gap: 0.35rem 0.55rem;
+}
+
+.entity-strip__item {
+    position: relative;
+}
+
+.entity-strip__link {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    text-decoration: none;
+    color: inherit;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.entity-strip__link:hover .nom-glyph__hnom,
+.entity-strip__link:focus-visible .nom-glyph__hnom {
+    color: #3366cc;
+}
+
+.entity-strip__tip {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    /* --tip-shift do JS tính để tooltip không tràn mép màn hình */
+    transform: translateX(calc(-50% + var(--tip-shift, 0px)));
+    margin-bottom: 0.4rem;
+    width: max-content;
+    max-width: 260px;
+    padding: 0.35rem 0.55rem;
+    border-radius: 4px;
+    background: #202122;
+    color: #fff;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    white-space: normal;
+    text-align: left;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    z-index: 20;
+    pointer-events: none;
+}
+
+.entity-strip__tip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    /* Giữ mũi nhọn chỉ đúng vào chữ dù tooltip đã bị dịch */
+    left: calc(50% - var(--tip-shift, 0px));
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: #202122;
+}
+
+/* Trục thời gian xuất hiện của mục từ */
+.entity-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-width: 46rem;
+}
+
+.entity-timeline__row {
+    display: grid;
+    grid-template-columns: 9.5rem 1fr 6rem;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.entity-timeline__name {
+    font-size: 0.85rem;
+    color: var(--wiki-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.entity-timeline__track {
+    position: relative;
+    height: 0.85rem;
+    background: var(--wiki-panel);
+    border: 1px solid var(--wiki-border);
+    border-radius: 0.45rem;
+}
+
+.entity-timeline__bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 0.45rem;
+    opacity: 0.85;
+}
+
+.entity-timeline__years {
+    font-size: 0.8rem;
+    color: var(--wiki-muted);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.entity-timeline__axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--wiki-muted);
 }

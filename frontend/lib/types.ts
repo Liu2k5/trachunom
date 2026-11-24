@@ -1,7 +1,24 @@
 /** Kiểu dữ liệu trả về từ API tra cứu của backend (chỉ đọc). */
 
+export type CompositionMatch = {
+    structureId?: number;
+    character?: string;
+    unicode?: number;
+    entityId?: number;
+    ids?: string;
+    exact?: boolean;
+};
+
+/** Thông tin tối thiểu của một chữ, dùng để vẽ lại hình chữ từ cấu tạo. */
+export type CharacterInfo = {
+    unicode?: number;
+    character?: string;
+    ids?: string;
+};
+
 export type EntitySummary = {
     id?: number;
+    structureId?: number;
     hnomString?: string;
     qnguString?: string;
     explanationsString?: string;
@@ -13,12 +30,22 @@ export type EntitySummary = {
     attested?: boolean;
 };
 
+export type RadicalDto = {
+    id?: string;
+    radicalUnicode?: number;
+    unicode?: number;
+    strokeNumber?: number;
+    string?: string;
+};
+
 export type CharacterDto = {
     characterString?: string;
     ids?: string;
     additionalStrokeNumber?: number;
     totalStrokeNumber?: number;
-    radical?: { characterString?: string };
+    radical?: RadicalDto;
+    radicalString?: string;
+    radicalStringByUnicode?: string;
 };
 
 export type StructureDto = {
@@ -47,10 +74,27 @@ export type EntityEvolutionDto = {
     fromEntity?: EntitySummary;
 };
 
+/** Khoảng thời gian xuất hiện theo một nguồn tư liệu. */
+export type SourceYear = {
+    id?: number;
+    nameQngu?: string;
+    nameHnom?: string;
+    startYear?: number;
+    endYear?: number;
+};
+
+export type ExampleWordDto = {
+    exampleId?: number;
+    entityId?: number;
+    position?: number;
+    entity?: EntitySummary;
+};
+
 export type ExampleDto = {
     id?: number;
     hnomString?: string;
     qnguString?: string;
+    exampleWords?: ExampleWordDto[];
     sourceNameQngu?: string;
     sourceNameHnom?: string;
     page?: number;
@@ -78,6 +122,7 @@ export type EntityDetail = {
     havingSamePhoneticComponents?: Record<string, EntitySummary[]>;
     evolutions?: EntityEvolutionDto[];
     examples?: ExampleDto[];
+    sources?: SourceYear[];
 };
 
 export type StructureSummary = {
@@ -86,4 +131,14 @@ export type StructureSummary = {
     ids?: string;
     operator?: string;
     parts?: string[];
+};
+
+/** Mắt trong cây cấu tạo (dùng để vẽ sơ đồ cấu tạo). */
+export type StructureNode = {
+    id?: number;
+    character?: string;
+    operator?: string;
+    classification?: 'semantic' | 'phonetic' | 'other' | null;
+    gridTemplateColumns?: string;
+    children?: StructureNode[];
 };

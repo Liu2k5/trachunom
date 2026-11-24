@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import AppToolbar from '@/components/AppToolbar';
+import { isTheme, THEME_COOKIE } from '@/lib/theme';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './globals.css';
 
@@ -8,11 +11,15 @@ export const metadata: Metadata = {
     description: 'Tra cứu chữ Nôm: chữ viết, cách đọc, ý nghĩa và cấu tạo.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+    const cookieStore = await cookies();
+    const cookieTheme = cookieStore.get(THEME_COOKIE)?.value;
+    const theme = isTheme(cookieTheme) ? cookieTheme : 'light';
+
     return (
-        <html lang="vi">
+        <html lang="vi" data-bs-theme={theme}>
             <body>
-                <nav className="navbar navbar-expand bg-white border-bottom">
+                <nav className="navbar navbar-expand bg-body border-bottom sticky-top shadow-sm">
                     <div className="container">
                         <Link className="navbar-brand fw-semibold" href="/">
                             Tra Chữ Nôm
@@ -28,7 +35,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                                     Tra cứu
                                 </Link>
                             </li>
+                            <li className="nav-item">
+                                <Link className="nav-link" href="/search?compose=1">
+                                    Ghép chữ
+                                </Link>
+                            </li>
                         </ul>
+                        <AppToolbar theme={theme} />
                     </div>
                 </nav>
 

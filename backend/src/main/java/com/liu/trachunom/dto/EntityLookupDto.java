@@ -28,6 +28,7 @@ public record EntityLookupDto(
         Map<String, List<EntityDto>> havingSameSemanticComponents,
         Map<String, List<EntityDto>> havingSamePhoneticComponents,
         List<EntityEvolutionDto> evolutions,
-        List<ExampleDto> examples
+        List<ExampleDto> examples,
+        List<SourceYearDto> sources
 ) {
 }

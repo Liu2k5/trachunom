@@ -17,6 +17,8 @@ public class CompositionMatchDto {
     private Long structureId;
     private String character;
     private Integer unicode;
+    /** Mục từ chứa chữ này (nếu có), để client mở thẳng trang chi tiết. */
+    private Long entityId;
     /** Xâu IDS của chữ này, để client biết khớp chính xác hay chỉ khớp một phần. */
     private String ids;
     /** true khi ids khớp chính xác với chuỗi người dùng nhập. */

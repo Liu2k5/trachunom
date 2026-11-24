@@ -1,6 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getEntity, getStructure } from '@/lib/api';
+import EntityGlyphList from '@/components/EntityGlyphList';
+import EntityTimeline from '@/components/EntityTimeline';
+import GlyphContent from '@/components/GlyphContent';
+import NomGlyph from '@/components/NomGlyph';
+import StructureGuide from '@/components/StructureGuide';
+import StructureTree from '@/components/StructureTree';
+import { getEntity, getStructure, getStructureTree } from '@/lib/api';
 import type { EntitySummary } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -13,26 +19,6 @@ export async function generateMetadata({ params }: PageProps) {
     return {
         title: entity ? `${entity.qnguString ?? 'Mục từ'} — Tra Chữ Nôm` : 'Mục từ — Tra Chữ Nôm',
     };
-}
-
-function EntityLinks({ items }: { items?: EntitySummary[] }) {
-    const list = (items ?? []).filter(item => item != null);
-    if (list.length === 0) {
-        return <p className="text-secondary small mb-0">Không có.</p>;
-    }
-    return (
-        <ul className="list-unstyled wiki-list mb-0">
-            {list.map((item, index) => (
-                <li key={item.id ?? index} className="py-1">
-                    <span className="nom-char-medium me-2">{item.hnomString}</span>
-                    <Link href={`/entity/${item.id}`}>{item.qnguString || `Thực thể #${item.id}`}</Link>
-                    {item.explanationsString && (
-                        <span className="text-secondary small"> — {item.explanationsString}</span>
-                    )}
-                </li>
-            ))}
-        </ul>
-    );
 }
 
 function SameComponentSection({
@@ -51,8 +37,8 @@ function SameComponentSection({
             <h2>{title}</h2>
             {entries.map(([key, items]) => (
                 <div key={key} className="mb-2">
-                    <div className="fw-semibold nom-char-medium">{key}</div>
-                    <EntityLinks items={items} />
+                    <div className="fw-semibold nom-char-medium mb-1">{key}</div>
+                    <EntityGlyphList items={items} />
                 </div>
             ))}
         </section>
@@ -69,49 +55,116 @@ export default async function EntityPage({ params }: PageProps) {
 
     const structureId = entity.structure?.id;
     const structure = structureId != null ? await getStructure(structureId).catch(() => undefined) : undefined;
+    const tree = structureId != null ? await getStructureTree(structureId).catch(() => undefined) : undefined;
     const parts = structure?.parts ?? [];
     const ids = entity.structureIds ?? structure?.ids;
 
-    return (
-        <div className="row">
-            <div className="col-lg-8">
-                <h1>{entity.qnguString || 'Mục từ'}</h1>
+    // Thông tin chữ: chỉ hiển thị khi chữ đã được mã hoá
+    const character = entity.structure?.character;
+    const codepoint = character?.characterString?.codePointAt(0);
+    const radical = character?.radical;
+    const radicalGlyph = radical?.string ?? character?.radicalString ?? null;
+    // Từ ghép: hiển thị từng thành phần bằng NomGlyph
+    const compositionComponents = (entity.compositionComponents ?? []).filter(item => item != null);
+    const isCompound = entity.compound === true && compositionComponents.length > 0;
 
-                <p className="wiki-lead">
-                    <strong className="nom-char-medium">{entity.hnomString}</strong>
-                    {entity.pronunciation?.pronunciationString && (
-                        <>
-                            {' '}
-                            đọc là <em>/{entity.pronunciation.pronunciationString}/</em>
-                        </>
+    return (
+        <div>
+            <h1>{entity.qnguString || 'Mục từ'}</h1>
+            <div className="d-flex flex-wrap align-items-start gap-4 my-3">
+                <div className="flex-shrink-0">
+                    {isCompound ? (
+                        <span className="d-inline-flex flex-wrap align-items-end gap-3">
+                            {compositionComponents.map((child, index) => (
+                                <NomGlyph
+                                    key={child.id ?? index}
+                                    hnom={child.hnomString}
+                                    qngu={child.qnguString}
+                                    attested={child.attested !== false}
+                                    href={child.id != null ? `/entity/${child.id}` : undefined}
+                                    title={child.explanationsString}
+                                    size="lg"
+                                    structureId={child.structureId}
+                                />
+                            ))}
+                        </span>
+                    ) : (
+                        <span className="nom-char-large">
+                            <GlyphContent hnom={entity.hnomString} structureId={entity.structure?.id} />
+                        </span>
                     )}
-                    {entity.explanationsString ? <> — {entity.explanationsString}</> : <> là một mục từ chữ Nôm.</>}
-                </p>
+                </div>
+
+                {!isCompound && (
+                    <table className="table table-sm table-borderless mb-0 wiki-info-table" style={{ maxWidth: '26rem' }}>
+                        <tbody>
+                            {character && codepoint != null ? (
+                                <>
+                                    <tr>
+                                        <th scope="row">Mã Unicode</th>
+                                        <td>
+                                            <code>U+{codepoint.toString(16).toUpperCase()}</code>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Bộ thủ</th>
+                                        <td>
+                                            {radicalGlyph
+                                                ? `${radicalGlyph}${radical?.strokeNumber != null ? ` (${radical.strokeNumber} nét)` : ''}`
+                                                : '—'}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Số nét</th>
+                                        <td>
+                                            {character.totalStrokeNumber ?? '—'}
+                                            {character.additionalStrokeNumber != null
+                                                ? ` (bộ thủ + ${character.additionalStrokeNumber})`
+                                                : ''}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">IDS</th>
+                                        <td>
+                                            <code className="nom-ids">{ids || '—'}</code>
+                                        </td>
+                                    </tr>
+                                </>
+                            ) : (
+                                <tr>
+                                    <th scope="row">Thông tin chữ</th>
+                                    <td>Chưa được mã hóa</td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                )}
+            </div>
 
                 <section>
-                    <h2>Cấu tạo</h2>
-                    {structure ? (
-                        <>
-                            <p className="mb-1">
-                                Cấu tạo gồm ký tự bao <span className="nom-char-medium">{structure.operator ?? '—'}</span>
-                                {parts.length > 0 && (
-                                    <>
-                                        {' '}
-                                        với các bộ:{' '}
-                                        {parts.map((part, index) => (
-                                            <span key={index} className="nom-char-medium me-2">
-                                                {part || '∅'}
-                                            </span>
-                                        ))}
-                                    </>
-                                )}
-                            </p>
-                            {ids && (
-                                <p className="text-secondary small mb-0">
-                                    Xâu mô tả tự hình (IDS): <code className="nom-ids">{ids}</code>
-                                </p>
+                    <div className="section-head">
+                        <h2>Cấu tạo</h2>
+                        {structure && <StructureGuide operator={structure.operator} ids={ids} />}
+                    </div>
+                    {tree ? (
+                        <div className="my-3">
+                            <StructureTree node={tree} />
+                        </div>
+                    ) : structure ? (
+                        <p className="mb-0">
+                            Cấu tạo gồm ký tự bao <span className="nom-char-medium">{structure.operator ?? '—'}</span>
+                            {parts.length > 0 && (
+                                <>
+                                    {' '}
+                                    với các bộ:{' '}
+                                    {parts.map((part, index) => (
+                                        <span key={index} className="nom-char-medium me-2">
+                                            {part || '∅'}
+                                        </span>
+                                    ))}
+                                </>
                             )}
-                        </>
+                        </p>
                     ) : (
                         <p className="text-secondary">Chưa có dữ liệu cấu tạo.</p>
                     )}
@@ -124,14 +177,21 @@ export default async function EntityPage({ params }: PageProps) {
                     </p>
                 </section>
 
+                {(entity.sources?.length ?? 0) > 0 && (
+                    <section>
+                        <h2>Thời gian xuất hiện</h2>
+                        <EntityTimeline sources={entity.sources} />
+                    </section>
+                )}
+
                 <section>
                     <h2>Từ đồng nghĩa</h2>
-                    <EntityLinks items={entity.synonyms} />
+                    <EntityGlyphList items={entity.synonyms} />
                 </section>
 
                 <section>
                     <h2>Dị thể</h2>
-                    <EntityLinks items={entity.variants} />
+                    <EntityGlyphList items={entity.variants} />
                 </section>
 
                 <SameComponentSection title="Cùng hình bàng" groups={entity.havingSameSemanticComponents} />
@@ -163,64 +223,30 @@ export default async function EntityPage({ params }: PageProps) {
                     <section>
                         <h2>Ví dụ</h2>
                         <ul className="mb-0">
-                            {entity.examples?.map((example, index) => (
-                                <li key={example.id ?? index} className="mb-2">
-                                    <span className="nom-char-medium me-2">{example.hnomString}</span>
-                                    {example.qnguString && <em>{example.qnguString}</em>}
-                                    {(example.sourceNameQngu || example.page != null) && (
-                                        <div className="small text-secondary">
-                                            {example.sourceNameQngu}
-                                            {example.page != null ? `, tr. ${example.page}` : ''}
-                                        </div>
-                                    )}
-                                </li>
-                            ))}
+                            {entity.examples?.map((example, index) => {
+                                const words = (example.exampleWords ?? [])
+                                    .filter(word => word?.entity != null && (word.entity.hnomString ?? '').trim().length > 0)
+                                    .sort((left, right) => (left.position ?? 0) - (right.position ?? 0));
+
+                                return (
+                                    <li key={example.id ?? index} className="mb-2">
+                                        {words.length > 0 ? (
+                                            <EntityGlyphList items={words.map(word => word.entity as EntitySummary)} tight />
+                                        ) : (
+                                            <NomGlyph hnom={example.hnomString} qngu={example.qnguString} size="sm" />
+                                        )}
+                                        {(example.sourceNameQngu || example.page != null) && (
+                                            <div className="small text-secondary">
+                                                {example.sourceNameQngu}
+                                                {example.page != null ? `, tr. ${example.page}` : ''}
+                                            </div>
+                                        )}
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </section>
                 )}
-            </div>
-
-            <aside className="col-lg-4 order-lg-last mb-4">
-                <table className="table table-sm wiki-infobox mb-0">
-                    <tbody>
-                        <tr>
-                            <th scope="row">Chữ Nôm</th>
-                            <td>
-                                <span className="nom-char-large">{entity.hnomString}</span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Quốc ngữ</th>
-                            <td>{entity.qnguString || '—'}</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Cách đọc</th>
-                            <td>{entity.pronunciation?.pronunciationString || '—'}</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Bộ thủ</th>
-                            <td>{entity.structure?.character?.radical?.characterString || '—'}</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Số nét</th>
-                            <td>{entity.structure?.character?.totalStrokeNumber ?? '—'}</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">IDS</th>
-                            <td>
-                                <code>{ids || '—'}</code>
-                            </td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Trạng thái</th>
-                            <td>
-                                {entity.attested ? 'Đã ghi nhận' : 'Chưa ghi nhận'}
-                                {entity.standardised ? ', đã chuẩn hoá' : ''}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </aside>
         </div>
     );
 }

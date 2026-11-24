@@ -95,15 +95,63 @@ public class StructureService extends ListRepositoryService<Structure, Long, Str
     }
 
     /**
-     * Xâu mô tả tự hình (IDS) của chữ thuộc cấu tạo này, lấy từ {@code character.ids}.
+     * Xâu mô tả tự hình (IDS) của chữ thuộc cấu tạo này.
+     * <p>
+     * Ưu tiên {@code character.ids} của chính chữ; nếu chữ chưa có ids thì dựng từ
+     * quan hệ cấu tạo, và ở mỗi bộ con cũng ưu tiên {@code character.ids} của bộ đó
+     * trước khi đệ quy tiếp.
      */
     public String getIds(Long id) {
         Structure structure = findById(id);
-        if (structure == null || structure.getCharacter() == null) {
-            return computeIds(id);
+        if (structure == null) {
+            return "";
         }
-        String ids = structure.getCharacter().getIds();
-        return ids != null ? ids.trim() : "";
+        String known = knownIds(structure.getCharacter());
+        if (known != null) {
+            return known;
+        }
+        return resolveIds(structure, 0);
+    }
+
+    /** {@code character.ids} đã chuẩn hoá, hoặc {@code null} nếu chữ chưa có ids. */
+    private String knownIds(CharacterX character) {
+        if (character == null || character.getIds() == null) {
+            return null;
+        }
+        String ids = character.getIds().trim();
+        return ids.isEmpty() ? null : ids;
+    }
+
+    /**
+     * Dựng IDS ưu tiên {@code character.ids}: chỗ nào chữ đã có ids thì dùng luôn,
+     * chỉ những chữ chưa được mã hoá mới dựng tiếp từ quan hệ cấu tạo.
+     */
+    private String resolveIds(Structure structure, int depth) {
+        if (structure == null || depth > MAX_IDS_DEPTH) {
+            return "";
+        }
+
+        String known = knownIds(structure.getCharacter());
+        if (known != null) {
+            return known;
+        }
+
+        // Cấu tạo không có structureType là chữ đơn (hoặc chữ tượng hình)
+        if (structure.getStructureType() == null) {
+            return structure.getCharacter() != null ? structure.getCharacter().getString() : "";
+        }
+
+        StringBuilder output = new StringBuilder(structure.getStructureType().getDescription());
+        List<StructureComponent> components = structureComponentService.findByStructureId(structure.getId())
+                .stream()
+                .sorted((o1, o2) -> Integer.compare(
+                        o1.getId() != null && o1.getId().getPosition() != null ? o1.getId().getPosition() : 0,
+                        o2.getId() != null && o2.getId().getPosition() != null ? o2.getId().getPosition() : 0))
+                .toList();
+        for (StructureComponent component : components) {
+            output.append(resolveIds(component.getStructureComponent(), depth + 1));
+        }
+        return output.toString();
     }
 
     /**

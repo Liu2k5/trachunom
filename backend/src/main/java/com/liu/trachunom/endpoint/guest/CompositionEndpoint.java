@@ -2,8 +2,10 @@ package com.liu.trachunom.endpoint.guest;
 
 import com.liu.trachunom.dto.CompositionMatchDto;
 import com.liu.trachunom.entity.character.CharacterX;
+import com.liu.trachunom.entity.entity.EntityX;
 import com.liu.trachunom.entity.structure.Structure;
 import com.liu.trachunom.service.character.CharacterService;
+import com.liu.trachunom.service.entity.EntityService;
 import com.liu.trachunom.service.structure.StructureService;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import com.vaadin.hilla.BrowserCallable;
@@ -29,6 +31,7 @@ public class CompositionEndpoint {
 
     private final CharacterService characterService;
     private final StructureService structureService;
+    private final EntityService entityService;
 
     public List<CompositionMatchDto> findCompositionMatches(String ids, Integer limit) {
         String query = ids == null ? "" : ids.trim();
@@ -45,6 +48,7 @@ public class CompositionEndpoint {
                     .structureId(structure != null ? structure.getId() : null)
                     .character(character.getString())
                     .unicode(character.getUnicode())
+                    .entityId(findEntityId(character))
                     .ids(characterIds)
                     .exact(characterIds != null && characterIds.trim().equals(query))
                     .build());
@@ -56,11 +60,13 @@ public class CompositionEndpoint {
                 if (structure == null || structure.getId() == null || structure.getCharacter() == null) {
                     continue;
                 }
-                String characterIds = structure.getCharacter().getIds();
+                CharacterX character = structure.getCharacter();
+                String characterIds = character.getIds();
                 matches.add(CompositionMatchDto.builder()
                         .structureId(structure.getId())
-                        .character(structure.getCharacter().getString())
-                        .unicode(structure.getCharacter().getUnicode())
+                        .character(character.getString())
+                        .unicode(character.getUnicode())
+                        .entityId(findEntityId(character))
                         .ids(characterIds)
                         .exact(characterIds != null && characterIds.trim().equals(query))
                         .build());
@@ -68,5 +74,18 @@ public class CompositionEndpoint {
         }
 
         return matches;
+    }
+
+    /** Mục từ đầu tiên chứa chữ này (một chữ có thể nằm trong nhiều mục từ). */
+    private Long findEntityId(CharacterX character) {
+        if (character == null) {
+            return null;
+        }
+        List<EntityX> entities = entityService.findByCharacter(character);
+        if (entities == null || entities.isEmpty()) {
+            return null;
+        }
+        EntityX entity = entities.get(0);
+        return entity == null ? null : entity.getId();
     }
 }

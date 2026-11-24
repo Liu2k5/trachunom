@@ -39,6 +39,7 @@ BACKEND_URL=http://localhost:8080
 | `GET /api/search?q=...&limit=...` | Tra cứu theo quốc ngữ / chữ Nôm / âm đọc |
 | `GET /api/entities/{id}` | Chi tiết một thực thể |
 | `GET /api/structures/{id}` | Cấu tạo: ký tự bao, các bộ, xâu IDS |
+| `GET /api/structures/{id}/tree` | Cây cấu tạo (đệ quy, kèm phân loại hình bàng / thanh bàng) |
 | `GET /api/config` | Trạng thái cấu hình, ví dụ `{"updateEnabled":false}` |
 
 ## API cập nhật (mặc định TẮT)
@@ -79,7 +80,10 @@ frontend/
 │   ├── page.tsx            # trang chủ
 │   ├── search/page.tsx     # kết quả tra cứu
 │   └── entity/[id]/page.tsx# mục từ
-├── components/SearchForm.tsx
+├── components/
+│   ├── SearchForm.tsx
+│   ├── NomGlyph.tsx        # chữ Nôm + chú thích âm đọc phía trên (HnomQngu bản cũ)
+│   └── StructureTree.tsx   # sơ đồ cấu tạo (AnalyseStructure bản cũ)
 ├── lib/api.ts              # gọi backend
 └── lib/types.ts            # kiểu dữ liệu DTO
 ```

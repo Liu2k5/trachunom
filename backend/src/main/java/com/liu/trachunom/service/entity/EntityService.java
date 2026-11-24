@@ -134,13 +134,14 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
             return List.of();
         }
         List<EntityX> results = new ArrayList<>();
+        List<EntityX> allEntities = findAll();
 
         CharacterX character = characterService.findByUnicode(query.codePointAt(0));
         if (character != null) {
             results.addAll(findByCharacter(character));
         }
         results.addAll(
-            findAll().stream()
+            allEntities.stream()
             .filter(entity ->
                 entity.getStructure() != null &&
                 query.length() >= 2 &&
@@ -148,6 +149,12 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
                 structureService.getIds(entity.getStructure().getId()).equals(query)))
             .toList()
         );
+
+        // Từ ghép: so khớp với cách đọc đầy đủ ("thầy lang") hoặc chữ ghép đầy đủ ("偨良")
+        String normalizedQuery = normalizeText(query);
+        results.addAll(allEntities.stream()
+                .filter(entity -> matchesCompoundWord(entity, normalizedQuery))
+                .toList());
 
         QuocNgu quocNgu = quocNguService.findByDescription(query);
         List<Pronunciation> pronunciations = pronunciationService.findByQuocNgu(quocNgu);
@@ -169,10 +176,34 @@ public class EntityService extends ListRepositoryService<EntityX, Long, EntityRe
         return distinctResults;
     }
 
+    /**
+     * Từ ghép được tính là khớp khi cách đọc đầy đủ trùng với chuỗi tìm (không phân biệt
+     * hoa thường, gộp khoảng trắng), khi người dùng mới gõ những âm đầu, hoặc khi chuỗi
+     * tìm đúng bằng chữ Hán Nôm ghép của từ.
+     */
+    private boolean matchesCompoundWord(EntityX entity, String normalizedQuery) {
+        if (entity == null || entity.getId() == null || !entity.isCompound() || normalizedQuery.isEmpty()) {
+            return false;
+        }
+
+        String qnguString = normalizeText(getQnguStringById(entity.getId()));
+        if (!qnguString.isEmpty()
+                && (qnguString.equals(normalizedQuery) || qnguString.startsWith(normalizedQuery + " "))) {
+            return true;
+        }
+
+        String hnomString = normalizeText(getHnomStringById(entity.getId()));
+        return !hnomString.isEmpty() && hnomString.equals(normalizedQuery);
+    }
+
+    /** Chuẩn hoá chuỗi để so khớp: bỏ khoảng trắng thừa, không phân biệt hoa thường. */
+    private String normalizeText(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s+", " ").toLowerCase();
+    }
+
     public List<EntityX> findSynonyms(EntityX entity) {        if (entity.getMeaning() == null) {
             return List.of();
         }
-
         List<Explanation> explanations = entity.getMeaning().getExplanations();
         List<Meaning> meanings = meaningService.findAll()
                 .stream()

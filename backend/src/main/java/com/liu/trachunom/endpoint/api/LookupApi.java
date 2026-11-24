@@ -1,16 +1,26 @@
 package com.liu.trachunom.endpoint.api;
 
 import com.liu.trachunom.dto.ApiConfigDto;
+import com.liu.trachunom.dto.CharacterLookupDto;
+import com.liu.trachunom.dto.CompositionMatchDto;
 import com.liu.trachunom.dto.EntityDetailDto;
 import com.liu.trachunom.dto.EntityDto;
 import com.liu.trachunom.dto.EntityLookupDto;
+import com.liu.trachunom.dto.StructureNodeDto;
 import com.liu.trachunom.dto.StructureSummaryDto;
+import com.liu.trachunom.dto.SourceYearDto;
+import com.liu.trachunom.endpoint.guest.CompositionEndpoint;
 import com.liu.trachunom.endpoint.guest.EntityDetailEndpoint;
+import com.liu.trachunom.entity.character.CharacterX;
 import com.liu.trachunom.entity.entity.EntityX;
+import com.liu.trachunom.entity.evidence.Source;
 import com.liu.trachunom.entity.structure.Structure;
 import com.liu.trachunom.entity.structure.StructureComponent;
 import com.liu.trachunom.mapper.EntityMapper;
+import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.entity.EntityService;
+import com.liu.trachunom.service.evidence.SourceService;
+import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureComponentService;
 import com.liu.trachunom.service.structure.StructureService;
 import lombok.RequiredArgsConstructor;
@@ -43,10 +53,22 @@ import java.util.stream.Collectors;
 public class LookupApi {
 
     private static final int MAX_SEARCH_RESULTS = 200;
+    /** Số chữ gợi ý tối đa khi tra theo cấu tạo. */
+    private static final int MAX_COMPOSITION_RESULTS = 50;
+    /** Số âm đọc gợi ý tối đa khi tìm bộ. */
+    private static final int MAX_PRONUNCIATION_RESULTS = 200;
+    /** Số chữ tra một lần khi client cần mở rộng các bộ. */
+    private static final int MAX_CHARACTER_LOOKUPS = 200;
+    /** Giới hạn độ sâu khi dựng cây cấu tạo (tránh đệ quy vô hạn). */
+    private static final int MAX_TREE_DEPTH = 8;
 
     private final EntityService entityService;
     private final EntityMapper entityMapper;
+    private final CharacterService characterService;
     private final EntityDetailEndpoint entityDetailEndpoint;
+    private final CompositionEndpoint compositionEndpoint;
+    private final QuocNguService quocNguService;
+    private final SourceService sourceService;
     private final StructureService structureService;
     private final StructureComponentService structureComponentService;
 
@@ -75,6 +97,80 @@ public class LookupApi {
                 .filter(Objects::nonNull)
                 .limit(max)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Tra chữ đã có trong dữ liệu theo xâu mô tả cấu tạo (IDS) đang soạn.
+     * Ưu tiên khớp chính xác, sau đó mới tới khớp một phần (giống CompositionEndpoint).
+     */
+    @GetMapping("/compositions")
+    public List<CompositionMatchDto> compositions(@RequestParam(name = "ids", defaultValue = "") String ids,
+                                                  @RequestParam(name = "limit", defaultValue = "12") int limit) {
+        String query = ids == null ? "" : ids.trim();
+        if (query.isEmpty()) {
+            return List.of();
+        }
+        int max = Math.max(1, Math.min(limit, MAX_COMPOSITION_RESULTS));
+        return compositionEndpoint.findCompositionMatches(query, max).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Danh sách âm đọc (quốc ngữ) để gợi ý chữ cần chèn khi ghép cấu tạo.
+     * Lọc theo chuỗi con, xâu ngắn trước rồi tới thứ tự chữ cái.
+     */
+    @GetMapping("/pronunciations")
+    public List<String> pronunciations(@RequestParam(name = "contains", defaultValue = "") String contains,
+                                       @RequestParam(name = "limit", defaultValue = "30") int limit) {
+        String needle = contains == null ? "" : contains.trim().toLowerCase();
+        int max = Math.max(1, Math.min(limit, MAX_PRONUNCIATION_RESULTS));
+        return quocNguService.findAllPronunciations().stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .filter(value -> needle.isEmpty() || value.toLowerCase().contains(needle))
+                .distinct()
+                .sorted((left, right) -> left.length() == right.length()
+                        ? left.compareTo(right)
+                        : Integer.compare(left.length(), right.length()))
+                .limit(max)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Thông tin chữ theo mã Unicode (tối đa 200 mã một lần), dùng để client mở
+     * rộng một bộ thành cấu tạo của chính nó khi font không hiển thị được bộ đó.
+     */
+    @GetMapping("/characters")
+    public List<CharacterLookupDto> characters(@RequestParam(name = "unicodes", defaultValue = "") String unicodes) {
+        if (unicodes == null || unicodes.isBlank()) {
+            return List.of();
+        }
+
+        List<CharacterLookupDto> result = new ArrayList<>();
+        for (String part : unicodes.split(",")) {
+            if (result.size() >= MAX_CHARACTER_LOOKUPS) {
+                break;
+            }
+            String value = part.trim();
+            if (value.isEmpty()) {
+                continue;
+            }
+            try {
+                CharacterX character = characterService.findByUnicode(Integer.parseInt(value));
+                if (character == null || character.getUnicode() == null) {
+                    continue;
+                }
+                result.add(new CharacterLookupDto(
+                        character.getUnicode(),
+                        character.getString(),
+                        character.getIds()));
+            } catch (NumberFormatException ignored) {
+                // Bỏ qua mã không hợp lệ, vẫn trả các chữ còn lại
+            }
+        }
+        return result;
     }
 
     /** Chi tiết một thực thể: chữ, cách đọc, nghĩa, cấu tạo, dị thể, từ đồng nghĩa… */
@@ -108,7 +204,25 @@ public class LookupApi {
                 toEntityDtoMap(detail.getHavingSameSemanticComponents()),
                 toEntityDtoMap(detail.getHavingSamePhoneticComponents()),
                 listOrEmpty(detail.getEvolutions()),
-                listOrEmpty(detail.getExamples()));
+                listOrEmpty(detail.getExamples()),
+                toSourceYears(id));
+    }
+
+    /** Khoảng thời gian xuất hiện theo các nguồn tư liệu gắn với thực thể. */
+    private List<SourceYearDto> toSourceYears(Long entityId) {
+        List<Source> sources = sourceService.findByEntityId(entityId);
+        if (sources == null) {
+            return List.of();
+        }
+        return sources.stream()
+                .filter(Objects::nonNull)
+                .map(source -> new SourceYearDto(
+                        source.getId(),
+                        source.getNameQngu(),
+                        source.getNameHnom(),
+                        source.getStartYear(),
+                        source.getEndYear()))
+                .collect(Collectors.toList());
     }
 
     /** Cấu tạo của một chữ: chữ, xâu IDS, ký tự bao và các bộ trực tiếp. */
@@ -124,7 +238,7 @@ public class LookupApi {
         if (components != null) {
             components.stream()
                     .filter(Objects::nonNull)
-                    .sorted((left, right) -> Long.compare(positionOf(left), positionOf(right)))
+                    .sorted(this::compareComponents)
                     .forEach(component -> parts.add(component.getStructureComponent() == null
                             ? ""
                             : component.getStructureComponent().getCharacterString()));
@@ -143,6 +257,130 @@ public class LookupApi {
             return 0L;
         }
         return component.getId().getPosition().longValue();
+    }
+
+    /**
+     * Thứ tự hiển thị các bộ: theo vị trí, rồi tới hình bàng trước thanh bàng,
+     * cuối cùng so id để thứ tự luôn ổn định khi dữ liệu trùng vị trí.
+     */
+    private int compareComponents(StructureComponent left, StructureComponent right) {
+        int byPosition = Long.compare(positionOf(left), positionOf(right));
+        if (byPosition != 0) {
+            return byPosition;
+        }
+        int byClassification = Integer.compare(classificationRank(left), classificationRank(right));
+        if (byClassification != 0) {
+            return byClassification;
+        }
+        return Long.compare(componentIdOf(left), componentIdOf(right));
+    }
+
+    /** Hình bàng (1) đứng trước thanh bàng (-1), sau đó mới tới các bộ khác. */
+    private int classificationRank(StructureComponent component) {
+        if (component == null || component.getStructureClassification() == null
+                || component.getStructureClassification().getId() == null) {
+            return 2;
+        }
+        long id = component.getStructureClassification().getId();
+        if (id == 1L) {
+            return 0;
+        }
+        if (id == -1L) {
+            return 1;
+        }
+        return 2;
+    }
+
+    private long componentIdOf(StructureComponent component) {
+        if (component == null || component.getStructureComponent() == null
+                || component.getStructureComponent().getId() == null) {
+            return Long.MAX_VALUE;
+        }
+        return component.getStructureComponent().getId();
+    }
+
+    /**
+     * Cây cấu tạo của một chữ: mỗi mắt là một cấu tạo, con là các bộ trực tiếp
+     * kèm phân loại (hình bàng / thanh bàng / khác) để frontend tô màu như bản cũ.
+     */
+    @GetMapping("/structures/{id}/tree")
+    public StructureNodeDto structureTree(@PathVariable("id") Long id) {
+        Structure structure = structureService.findById(id);
+        if (structure == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cấu tạo " + id);
+        }
+        return buildStructureNode(structure, null, new java.util.HashSet<>(), 0);
+    }
+
+    private StructureNodeDto buildStructureNode(Structure structure,
+                                                String classification,
+                                                java.util.Set<Long> ancestors,
+                                                int depth) {
+        Long structureId = structure.getId();
+        String character = structure.getCharacterString();
+        String operator = structure.getStructureType() == null
+                ? null
+                : structure.getStructureType().getDescription();
+
+        if (structureId == null || depth > MAX_TREE_DEPTH || ancestors.contains(structureId)) {
+            return new StructureNodeDto(structureId, character, operator, classification, "1fr", List.of());
+        }
+
+        java.util.Set<Long> path = new java.util.HashSet<>(ancestors);
+        path.add(structureId);
+
+        List<StructureComponent> components = structureComponentService.findByStructureId(structureId);
+        List<StructureNodeDto> children = new ArrayList<>();
+        if (components != null) {
+            components.stream()
+                    .filter(Objects::nonNull)
+                    .sorted(this::compareComponents)
+                    .forEach(component -> {
+                        Structure child = component.getStructureComponent();
+                        if (child == null) {
+                            return;
+                        }
+                        children.add(buildStructureNode(child, classificationOf(component), path, depth + 1));
+                    });
+        }
+
+        // Mẫu lưới cho hàng bộ con: mỗi bộ chiếm số cột theo số lá của nó
+        // (giống getGridTemplateColumnsByStructureId của bản Vaadin cũ).
+        String gridTemplateColumns = children.isEmpty()
+                ? "1fr"
+                : children.stream()
+                .map(child -> leafCount(child) + "fr")
+                .collect(java.util.stream.Collectors.joining(" "));
+
+        return new StructureNodeDto(structureId, character, operator, classification, gridTemplateColumns, children);
+    }
+
+    /** Số lá của một mắt (mắt không có con tính là 1). */
+    private int leafCount(StructureNodeDto node) {
+        List<StructureNodeDto> children = node.children();
+        if (children == null || children.isEmpty()) {
+            return 1;
+        }
+        int total = 0;
+        for (StructureNodeDto child : children) {
+            total += leafCount(child);
+        }
+        return Math.max(total, 1);
+    }
+
+    private String classificationOf(StructureComponent component) {
+        if (component == null || component.getStructureClassification() == null
+                || component.getStructureClassification().getId() == null) {
+            return "other";
+        }
+        long classificationId = component.getStructureClassification().getId();
+        if (classificationId == 1L) {
+            return "semantic";
+        }
+        if (classificationId == -1L) {
+            return "phonetic";
+        }
+        return "other";
     }
 
     private <T> List<T> listOrEmpty(List<T> source) {
