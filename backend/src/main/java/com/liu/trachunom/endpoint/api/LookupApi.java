@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -125,7 +124,7 @@ public class LookupApi {
         if (components != null) {
             components.stream()
                     .filter(Objects::nonNull)
-                    .sorted(Comparator.comparingLong(this::positionOf))
+                    .sorted((left, right) -> Long.compare(positionOf(left), positionOf(right)))
                     .forEach(component -> parts.add(component.getStructureComponent() == null
                             ? ""
                             : component.getStructureComponent().getCharacterString()));
