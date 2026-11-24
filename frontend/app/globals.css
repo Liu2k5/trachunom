@@ -1,0 +1,73 @@
+:root {
+    --wiki-border: #a2a9b1;
+    --wiki-heading: #202122;
+}
+
+body {
+    color: #202122;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+h1,
+h2,
+h3 {
+    font-family: 'Linux Libertine', Georgia, 'Times New Roman', serif;
+    color: var(--wiki-heading);
+}
+
+h1 {
+    font-size: 1.9rem;
+    border-bottom: 1px solid var(--wiki-border);
+    padding-bottom: 0.3rem;
+    margin-bottom: 0.75rem;
+}
+
+h2 {
+    font-size: 1.4rem;
+    border-bottom: 1px solid var(--wiki-border);
+    padding-bottom: 0.2rem;
+    margin-top: 1.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.wiki-lead {
+    font-size: 1.02rem;
+    line-height: 1.65;
+}
+
+.wiki-infobox {
+    border: 1px solid var(--wiki-border);
+    background: #f8f9fa;
+    font-size: 0.9rem;
+    width: 100%;
+}
+
+.wiki-infobox th {
+    width: 40%;
+    font-weight: 600;
+    color: #54595d;
+    vertical-align: top;
+}
+
+.nom-char-large {
+    font-size: 4rem;
+    line-height: 1.1;
+}
+
+.nom-char-medium {
+    font-size: 1.75rem;
+    line-height: 1.2;
+}
+
+.nom-ids {
+    font-size: 1.4rem;
+    letter-spacing: 0.1em;
+}
+
+.wiki-list a {
+    text-decoration: none;
+}
+
+.wiki-list a:hover {
+    text-decoration: underline;
+}
