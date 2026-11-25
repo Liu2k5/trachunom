@@ -40,10 +40,6 @@ public class CharacterService extends ListRepositoryService<CharacterX, Integer,
     public void delete(Integer unicode) {
         characterRepository.deleteById(unicode);
     }
-//
-//    public EntityX findById(Long id) {
-//        return entityRepository.findById(id).orElse(null);
-//    }
 
     public boolean existsByUnicode(Integer unicode) {
         return characterRepository.existsById(unicode);

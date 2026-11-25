@@ -22,6 +22,8 @@ const MAIN_RANGES: [number, number][] = [
     [0x3000, 0x303f], // dấu câu CJK
     [0xf900, 0xfaff], // chữ tương thích
     [0x2e80, 0x2eff], // bộ thủ bổ sung
+    [0x31C0, 0x31EF], // ký tự biểu diễn nét, cần phải thay thế bằng các kí tự cũ hơn 
+                    // để có thể hiển thị trên thiết bị không hỗ trợ. tại glyphMetrics
 ];
 
 const EXT_RANGES: [CjkExtLevel, number, number][] = [

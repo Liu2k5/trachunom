@@ -53,6 +53,8 @@ const STRUCTURE_METRICS: StructureMetricsRow[] = [
     {character: '釒', width: 0.67},
     {character: '雨', height: 1},
     {character: '𡿨', width: 0.5},
+    {character: '虍', innerWidth: 0.8, innerHeight: 0.45},
+    {character: '𠃌', innerWidth: 0.8, innerHeight: 0.8},
 ];
 
 const metricsByCharacter = new Map<string, StructureMetricsRow>();

@@ -6,6 +6,7 @@ import com.liu.trachunom.dto.CompositionMatchDto;
 import com.liu.trachunom.dto.EntityDetailDto;
 import com.liu.trachunom.dto.EntityDto;
 import com.liu.trachunom.dto.EntityLookupDto;
+import com.liu.trachunom.dto.ImageEvidenceDto;
 import com.liu.trachunom.dto.StructureNodeDto;
 import com.liu.trachunom.dto.StructureSummaryDto;
 import com.liu.trachunom.dto.SourceYearDto;
@@ -14,12 +15,16 @@ import com.liu.trachunom.endpoint.guest.EntityDetailEndpoint;
 import com.liu.trachunom.entity.character.CharacterX;
 import com.liu.trachunom.entity.entity.EntityX;
 import com.liu.trachunom.entity.evidence.Source;
+import com.liu.trachunom.entity.evidence.Source;
+import com.liu.trachunom.entity.evidence.Image;
+import com.liu.trachunom.entity.evidence.Mark;
 import com.liu.trachunom.entity.structure.Structure;
 import com.liu.trachunom.entity.structure.StructureComponent;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.entity.EntityService;
 import com.liu.trachunom.service.evidence.SourceService;
+import com.liu.trachunom.service.evidence.MarkService;
 import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureComponentService;
 import com.liu.trachunom.service.structure.StructureService;
@@ -69,6 +74,7 @@ public class LookupApi {
     private final CompositionEndpoint compositionEndpoint;
     private final QuocNguService quocNguService;
     private final SourceService sourceService;
+    private final MarkService markService;
     private final StructureService structureService;
     private final StructureComponentService structureComponentService;
 
@@ -205,7 +211,33 @@ public class LookupApi {
                 toEntityDtoMap(detail.getHavingSamePhoneticComponents()),
                 listOrEmpty(detail.getEvolutions()),
                 listOrEmpty(detail.getExamples()),
-                toSourceYears(id));
+                toSourceYears(id),
+                toImageEvidences(id));
+    }
+
+    /** Vùng đánh dấu của thực thể trên các ảnh dẫn chứng (kèm nguồn và số trang). */
+    private List<ImageEvidenceDto> toImageEvidences(Long entityId) {
+        List<Mark> marks = markService.findByEntityId(entityId);
+        if (marks == null) {
+            return List.of();
+        }
+        return marks.stream()
+                .filter(Objects::nonNull)
+                .map(mark -> {
+                    Image image = mark.getImage();
+                    Source source = image == null ? null : image.getSource();
+                    return new ImageEvidenceDto(
+                            image == null ? null : image.getId(),
+                            image == null ? null : image.getLink(),
+                            source == null ? null : source.getNameQngu(),
+                            source == null ? null : source.getNameHnom(),
+                            image == null ? null : image.getPage(),
+                            mark.getX(),
+                            mark.getY(),
+                            mark.getWidth(),
+                            mark.getHeight());
+                })
+                .collect(Collectors.toList());
     }
 
     /** Khoảng thời gian xuất hiện theo các nguồn tư liệu gắn với thực thể. */

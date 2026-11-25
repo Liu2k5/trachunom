@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import EntityEditor from '@/components/EntityEditor';
+import EntityEvidence from '@/components/EntityEvidence';
 import EntityGlyphList from '@/components/EntityGlyphList';
 import EntityTimeline from '@/components/EntityTimeline';
 import GlyphContent from '@/components/GlyphContent';
 import NomGlyph from '@/components/NomGlyph';
 import StructureGuide from '@/components/StructureGuide';
 import StructureTree from '@/components/StructureTree';
-import { getEntity, getStructure, getStructureTree } from '@/lib/api';
+import { getApiConfig, getEntity, getStructure, getStructureTree } from '@/lib/api';
 import type { EntitySummary } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -58,6 +60,8 @@ export default async function EntityPage({ params }: PageProps) {
     const tree = structureId != null ? await getStructureTree(structureId).catch(() => undefined) : undefined;
     const parts = structure?.parts ?? [];
     const ids = entity.structureIds ?? structure?.ids;
+    // Chỉ hiện biểu mẫu sửa khi backend bật API cập nhật từ điển
+    const apiConfig = await getApiConfig().catch(() => ({ updateEnabled: false }));
 
     // Thông tin chữ: chỉ hiển thị khi chữ đã được mã hoá
     const character = entity.structure?.character;
@@ -219,6 +223,13 @@ export default async function EntityPage({ params }: PageProps) {
                     </section>
                 )}
 
+                {(entity.evidences?.length ?? 0) > 0 && (
+                    <section>
+                        <h2>Dẫn chứng hình ảnh</h2>
+                        <EntityEvidence items={entity.evidences} />
+                    </section>
+                )}
+
                 {(entity.examples?.length ?? 0) > 0 && (
                     <section>
                         <h2>Ví dụ</h2>
@@ -246,6 +257,26 @@ export default async function EntityPage({ params }: PageProps) {
                             })}
                         </ul>
                     </section>
+                )}
+
+                {apiConfig.updateEnabled && entity.id != null && (
+                    <EntityEditor
+                        entityId={entity.id}
+                        description={entity.description}
+                        compound={entity.compound === true}
+                        attested={entity.attested !== false}
+                        standardised={entity.standardised === true}
+                        character={
+                            codepoint != null
+                                ? {
+                                      unicode: codepoint,
+                                      ids: character?.ids ?? ids,
+                                      additionalStrokeNumber: character?.additionalStrokeNumber,
+                                      totalStrokeNumber: character?.totalStrokeNumber,
+                                  }
+                                : undefined
+                        }
+                    />
                 )}
         </div>
     );

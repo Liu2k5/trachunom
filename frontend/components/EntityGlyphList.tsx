@@ -140,7 +140,6 @@ export default function EntityGlyphList({items, tight = false}: {items?: EntityS
                                 id={`entity-tip-${index}`}
                                 style={{'--tip-shift': `${tooltipShift}px`} as CSSProperties}
                             >
-                                {item.qnguString && <strong>{item.qnguString}: </strong>}
                                 {tooltipText}
                             </span>
                         )}

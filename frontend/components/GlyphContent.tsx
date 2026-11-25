@@ -10,9 +10,80 @@ export function isCompositePlaceholder(hnom?: string): boolean {
     return /^\s*\[.*\]\s*$/.test(hnom ?? '');
 }
 
-/** Chuỗi chỉ gồm đúng một ký tự. */
-function isSingleCharacter(value?: string): boolean {
-    return !!value && Array.from(value).length === 1;
+/** Xâu IDS của từng chữ, tra một lần rồi dùng lại cho mọi chỗ hiển thị. */
+const idsCache = new Map<number, string | null>();
+const idsPending = new Map<number, Promise<string | null>>();
+
+/** Tra xâu IDS của một chữ (null = dữ liệu không có cấu tạo cho chữ này). */
+function loadIds(codepoint: number): Promise<string | null> {
+    const cached = idsCache.get(codepoint);
+    if (cached !== undefined) {
+        return Promise.resolve(cached);
+    }
+    const pending = idsPending.get(codepoint);
+    if (pending) {
+        return pending;
+    }
+
+    const request = fetch(`/api/characters?unicodes=${codepoint}`)
+        .then(response => (response.ok ? (response.json() as Promise<{ ids?: string }[]>) : []))
+        .then(list => list?.[0]?.ids?.trim() || null)
+        .catch(() => null)
+        .then(value => {
+            idsCache.set(codepoint, value);
+            idsPending.delete(codepoint);
+            return value;
+        });
+    idsPending.set(codepoint, request);
+    return request;
+}
+
+/**
+ * Một ký tự trong chuỗi: hiện thẳng nếu mức CJK đang chọn thấy được, ngược lại
+ * vẽ lại từ cấu tạo — nhờ vậy từ ghép (nhiều chữ) cũng theo đúng tuỳ chọn hiển thị.
+ * Bản thân hình vẽ cũng đệ quy tiếp: bộ lá nào vẫn ngoài mức sẽ được mở rộng
+ * thành cấu tạo của chính nó trong `DrawStructureTree`.
+ */
+function CharacterGlyph({
+    character,
+    structureId,
+    level,
+    sizeEm = 1,
+}: {
+    character: string;
+    structureId?: number;
+    level?: CjkExtLevel;
+    sizeEm?: number;
+}) {
+    const codepoint = character.codePointAt(0);
+    const needsShape = level != null && codepoint != null && !inSupportedCjkRange(codepoint, level);
+    const [ids, setIds] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!needsShape || structureId != null || codepoint == null) {
+            return;
+        }
+        let cancelled = false;
+        loadIds(codepoint).then(value => {
+            if (!cancelled) {
+                setIds(value);
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [needsShape, structureId, codepoint]);
+
+    if (!needsShape) {
+        return <>{character}</>;
+    }
+    if (structureId != null) {
+        return <GlyphShape structureId={structureId} sizeEm={sizeEm} />;
+    }
+    if (ids) {
+        return <GlyphShape ids={ids} sizeEm={sizeEm} />;
+    }
+    return <>{character}</>;
 }
 
 /**
@@ -36,20 +107,24 @@ export default function GlyphContent({
         return () => window.removeEventListener(CJK_EXT_CHANGED, sync);
     }, []);
 
-    const composite = isCompositePlaceholder(hnom);
-    const codepoint = hnom?.codePointAt(0);
-    const undisplayable =
-        !composite &&
-        isSingleCharacter(hnom) &&
-        level != null &&
-        codepoint != null &&
-        !inSupportedCjkRange(codepoint, level);
-
-    if (composite) {
+    if (isCompositePlaceholder(hnom)) {
         return structureId != null ? <GlyphShape structureId={structureId} /> : <span className="nom-shape__missing">—</span>;
     }
-    if (undisplayable && structureId != null) {
-        return <GlyphShape structureId={structureId} />;
+
+    const characters = Array.from(hnom ?? '');
+    if (characters.length === 0) {
+        return <>{'\u00a0'}</>;
     }
-    return <>{hnom || '\u00a0'}</>;
+    // Từ ghép: xét từng chữ một, chữ nào ngoài mức CJK đã chọn thì vẽ từ cấu tạo
+    if (characters.length > 1) {
+        return (
+            <>
+                {characters.map((character, index) => (
+                    <CharacterGlyph key={`${character}-${index}`} character={character} level={level} />
+                ))}
+            </>
+        );
+    }
+    return <CharacterGlyph character={characters[0]} structureId={structureId} level={level} sizeEm={1.05} />;
 }
+

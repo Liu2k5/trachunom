@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { GLYPH_SCALE, GlyphAdjustment } from '@/components/GlyphAdjustment';
+import { GLYPH_SCALE, GlyphAdjustment, findAdjustment } from '@/components/GlyphAdjustment';
 import { CJK_EXT_CHANGED, getCjkLevel, inSupportedCjkRange } from '@/lib/cjkSupport';
 import type { CjkExtLevel } from '@/lib/cjkSupport';
 import {
@@ -16,7 +16,6 @@ import {
     leafSize,
 } from '@/lib/ids';
 import type { IdsSize } from '@/lib/ids';
-import { findStructureMetrics } from '@/lib/structureMetrics';
 import { adjustShapeTree } from '@/lib/structureAdjust';
 import { collectUnresolvedLeaves, expandShapeWithIds, isShapePlaceholder } from '@/lib/shape';
 import type { ShapeNodeData } from '@/lib/shape';
@@ -71,17 +70,19 @@ async function loadCharacterIds(codepoints: number[]): Promise<Map<string, strin
 
 /** Kích thước (em) của một mắt, dùng để chia ô cho các bộ con. */
 function measureNode(node: ShapeNodeData): IdsSize {
-    // Cấu tạo đã có kích thước riêng trong bảng metrics thì dùng luôn
-    const metrics = findStructureMetrics(node.character);
-    if (metrics?.width && metrics?.height) {
-        return { width: metrics.width, height: metrics.height };
+    // Mắt đã thay bằng chữ có thật và chữ đó có kích thước riêng trong bảng metrics
+    if (node.size) {
+        return node.size;
     }
 
     const children = (node.children ?? []).filter(child => child != null);
+    // Mắt lá: lấy kích thước riêng nếu có, không thì 1×1
     if (children.length === 0) {
         return leafSize(node.character);
     }
 
+    // Mắt cấu tạo (hoặc chữ thay thế chưa có kích thước): luôn tính đệ quy từ
+    // các bộ con — chia IDS xuống từng kí tự rồi cộng width / height.
     const sizes = children.map(measureNode);
     const operator = node.operator ?? '';
 
@@ -239,17 +240,24 @@ function StructureTreeNode({
               overflow: 'visible',
           };
 
-    if (children.length === 0) {
+    // Mắt đã thay bằng chữ có thật thì vẽ chữ đó, các bộ con chỉ dùng để đo
+    if (children.length === 0 || node.substituted) {
         const character = node.character ?? '';
         const codepoint = character.codePointAt(0);
         // Chỉ vẽ những chữ nằm trong khoảng hiển thị đã chọn; chữ còn lại (không
-        // mở rộng được thành cấu tạo) chỉ để chỗ trống
+        // mở rộng được thành cấu tạo) chỉ để chỗ trống.
         const unsupported =
             level != null && codepoint != null && !inSupportedCjkRange(codepoint, level);
+        // Bộ mới hơn mức hiển thị vẫn vẽ được nếu có dòng điều chỉnh thay bằng
+        // một chữ tương thích (ví dụ 𠃌 → 司)
+        const substitute = unsupported
+            ? findAdjustment(character, parentOperator ?? '', index, level)
+            : undefined;
+        const hidden = isShapePlaceholder(character) || (unsupported && substitute == null);
 
         return (
             <span style={style}>
-                {isShapePlaceholder(character) || unsupported ? (
+                {hidden ? (
                     <span style={{ fontSize: '0.5em', color: 'var(--wiki-muted)' }}>—</span>
                 ) : (
                     <span style={{ fontSize: `${box.height}em`, lineHeight: 1, whiteSpace: 'nowrap' }}>

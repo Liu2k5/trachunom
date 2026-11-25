@@ -83,6 +83,39 @@ export type SourceYear = {
     endYear?: number;
 };
 
+/** Một vùng đánh dấu trên ảnh dẫn chứng của thực thể. */
+export type ImageEvidence = {
+    imageId?: number;
+    link?: string;
+    sourceNameQngu?: string;
+    sourceNameHnom?: string;
+    page?: number;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+};
+
+/** Cấu hình API do backend công bố (chức năng cập nhật có mở hay không). */
+export type ApiConfig = {
+    updateEnabled?: boolean;
+};
+
+/** Dữ liệu gửi lên khi cập nhật một thực thể. */
+export type EntityUpdatePayload = {
+    description?: string;
+    compound?: boolean;
+    attested?: boolean;
+    standardised?: boolean;
+};
+
+/** Dữ liệu gửi lên khi cập nhật một chữ. */
+export type CharacterUpdatePayload = {
+    ids?: string;
+    additionalStrokeNumber?: number;
+    totalStrokeNumber?: number;
+};
+
 export type ExampleWordDto = {
     exampleId?: number;
     entityId?: number;
@@ -123,6 +156,7 @@ export type EntityDetail = {
     evolutions?: EntityEvolutionDto[];
     examples?: ExampleDto[];
     sources?: SourceYear[];
+    evidences?: ImageEvidence[];
 };
 
 export type StructureSummary = {

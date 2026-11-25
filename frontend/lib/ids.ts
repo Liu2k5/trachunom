@@ -260,6 +260,14 @@ export function measureIdsTree(node: IdsNode | null): IdsSize {
     return combineSizes(node.operator, children);
 }
 
+/** Xâu IDS của một mắt (mắt lá trả về chính chữ đó). */
+export function idsNodeToString(node: IdsNode): string {
+    if (node.kind === 'leaf') {
+        return node.character;
+    }
+    return node.operator + node.children.map(idsNodeToString).join('');
+}
+
 /** Các bộ lá theo đúng thứ tự xuất hiện. */
 export function collectLeaves(node: IdsNode | null, output: string[] = []): string[] {
     if (!node) {

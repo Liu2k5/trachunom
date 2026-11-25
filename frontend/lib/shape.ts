@@ -1,7 +1,8 @@
 import { inSupportedCjkRange } from '@/lib/cjkSupport';
 import type { CjkExtLevel } from '@/lib/cjkSupport';
 import { normalizeIdsComponents, parseIdsTree } from '@/lib/ids';
-import type { IdsNode } from '@/lib/ids';
+import type { IdsNode, IdsSize } from '@/lib/ids';
+import { findStructureMetrics } from '@/lib/structureMetrics';
 
 /** Một mắt của hình chữ: chữ đơn hoặc ký tự bao + các bộ con. */
 export type ShapeNodeData = {
@@ -9,6 +10,10 @@ export type ShapeNodeData = {
     character?: string;
     operator?: string;
     children?: ShapeNodeData[];
+    /** Mắt đã được thay bằng chữ có thật: chỉ vẽ chữ, các bộ con chỉ dùng để đo. */
+    substituted?: boolean;
+    /** Kích thước đã biết của chữ thay thế (lấy từ bảng metrics), nếu có. */
+    size?: IdsSize;
 };
 
 /** Chữ do dữ liệu sinh ra chứ không phải một ký tự thật (ví dụ "[Cấu tạo #940]"). */
@@ -56,6 +61,10 @@ export function collectShapeSubIds(node: ShapeNodeData, output: string[] = []): 
  * Thay một cấu tạo con đã có chữ trong dữ liệu bằng chính chữ đó, để hình vẽ
  * dùng lại ký tự có thật thay vì ghép lại từ các bộ (giống `SubstitutedGlyph`
  * của bản cũ).
+ *
+ * Các bộ con được giữ lại để đo kích thước: chữ thay thế chỉ có kích thước riêng
+ * khi bảng `structureMetrics` có cả width lẫn height, còn không thì kích thước
+ * được tính đệ quy từ chính cấu tạo con.
  */
 export function applyShapeSubstitutions(
     node: ShapeNodeData,
@@ -68,7 +77,15 @@ export function applyShapeSubstitutions(
     if (!root) {
         const replacement = substitutions.get(shapeNodeToIds(node));
         if (replacement) {
-            return { character: replacement };
+            const metrics = findStructureMetrics(replacement);
+            const width = metrics?.width;
+            const height = metrics?.height;
+            return {
+                character: replacement,
+                substituted: true,
+                children: (node.children ?? []).filter(child => child != null),
+                size: width != null && height != null ? { width, height } : undefined,
+            };
         }
     }
     const children = (node.children ?? []).filter(child => child != null);
@@ -90,6 +107,10 @@ export function collectUnresolvedLeaves(
     level: CjkExtLevel | undefined,
     output = new Set<number>(),
 ): Set<number> {
+    // Mắt đã thay bằng chữ có thật: không cần mở rộng thêm
+    if (node.substituted) {
+        return output;
+    }
     const children = (node.children ?? []).filter(child => child != null);
     if (children.length > 0) {
         children.forEach(child => collectUnresolvedLeaves(child, level, output));
@@ -114,6 +135,9 @@ export function expandShapeWithIds(
     depth = 0,
 ): ShapeNodeData {
     if (depth > 6) {
+        return node;
+    }
+    if (node.substituted) {
         return node;
     }
 

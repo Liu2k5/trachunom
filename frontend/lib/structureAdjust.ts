@@ -29,7 +29,8 @@ function isOperator(token: ShapeToken): token is string {
 /** Đổi một mắt thành dãy token tiền tố: [ký tự bao, …các bộ]. */
 export function tokensFromShape(node: ShapeNodeData): ShapeToken[] {
     const children = (node.children ?? []).filter(child => child != null);
-    if (children.length === 0) {
+    // Mắt đã thay bằng chữ có thật: là một token nguyên vẹn, không tách tiếp
+    if (children.length === 0 || node.substituted) {
         return [node];
     }
     return [node.operator ?? '', ...children.flatMap(child => tokensFromShape(child))];

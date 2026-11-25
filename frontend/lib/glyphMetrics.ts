@@ -1,0 +1,77 @@
+export type GlyphDictionary = {
+    glyph: string,
+    structureType: string,
+    index: number,
+    substitute: string,
+    scaleX: number,
+    scaleY: number,
+    rightMove: number,
+    bottomMove: number,
+    blankStartX: number,
+    blankStartY: number,
+    blankEndX: number,
+    blankEndY: number,
+};
+
+/**
+ * Bảng điều chỉnh, mỗi dòng là một bộ: chữ (`glyph`), ký tự bao (`structureType`),
+ * vị trí trong cấu tạo (`index`, -1 = mọi vị trí), chữ thay thế (`substitute`),
+ * hệ số giãn (`scaleX`, `scaleY`), dịch (`rightMove`, `bottomMove`) và vùng cắt
+ * (`blankStartX`, `blankStartY`, `blankEndX`, `blankEndY`).
+ */
+export const ADJUSTMENTS: GlyphDictionary[] = [
+    // ⿰⿲⿱⿳⿸⿺⿹⿽⿵⿷⿶⿼⿴⿻
+    // Font mặc định của mỗi hệ điều hành vẽ bộ thủ ở vị trí khác nhau trong ô vuông,
+    // nên các chữ ghép cần chỉnh lại để không bị lệch (ví dụ 礼 thay cho 礻).
+    { glyph: '亻', structureType: '⿰', index: 0, substitute: '似', scaleX: 3, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.6, blankStartY: 0.1, blankEndX: 1.1, blankEndY: 1.1 },
+    { glyph: '扌', structureType: '⿰', index: 0, substitute: '把', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.6, blankStartY: 0, blankEndX: 1.1, blankEndY: 1.1 },
+    { glyph: '礻', structureType: '⿰', index: 0, substitute: '礼', scaleX: 2, scaleY: 1, rightMove: 0.2, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.75, blankEndY: 1.1 },
+    { glyph: '衤', structureType: '⿰', index: 0, substitute: '补', scaleX: 2, scaleY: 1, rightMove: 0.15, bottomMove: 0, blankStartX: 0.75, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
+    { glyph: '氵', structureType: '⿰', index: 0, substitute: '泪', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.6, blankStartY: 0, blankEndX: 1, blankEndY: 1 },
+    { glyph: '飠', structureType: '⿰', index: 0, substitute: '飴', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
+    { glyph: '貝', structureType: '⿰', index: 0, substitute: '財', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
+    { glyph: '釒', structureType: '⿰', index: 0, substitute: '鉑', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
+
+    { glyph: '彳', structureType: '⿰', index: 0, substitute: '', scaleX: 2, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '女', structureType: '⿰', index: 0, substitute: '如', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.75, blankStartY: 0, blankEndX: 1.25, blankEndY: 1.1 },
+    { glyph: '米', structureType: '⿰', index: 0, substitute: '粑', scaleX: 2.5, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.68, blankStartY: 0, blankEndX: 1.25, blankEndY: 1.1 },
+    { glyph: '口', structureType: '⿰', index: 0, substitute: '叫', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.5, blankEndY: 1.1 },
+    { glyph: '日', structureType: '⿰', index: 0, substitute: '时', scaleX: 2.75, scaleY: 1, rightMove: 0.3, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.5, blankEndY: 1.1 },
+
+    { glyph: '𡿨', structureType: '⿰', index: 1, substitute: '', scaleX: 1, scaleY: 0.5, rightMove: 0, bottomMove: 0, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+
+    { glyph: '丶', structureType: '⿱', index: 0, substitute: '', scaleX: 1, scaleY: 3, rightMove: 0, bottomMove: 0, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '一', structureType: '⿱⿳', index: -1, substitute: '', scaleX: 1, scaleY: 3, rightMove: 0, bottomMove: 0, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '宀', structureType: '⿱⿳', index: -1, substitute: '', scaleX: 1, scaleY: 3, rightMove: 0, bottomMove: 0.25, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '冖', structureType: '⿱⿳', index: -1, substitute: '', scaleX: 1, scaleY: 3, rightMove: 0, bottomMove: 0.25, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '爫', structureType: '⿱⿳', index: -1, substitute: '', scaleX: 1, scaleY: 2.5, rightMove: 0, bottomMove: 0.25, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '罒', structureType: '⿱⿳', index: -1, substitute: '', scaleX: 1, scaleY: 2, rightMove: 0, bottomMove: 0.25, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '艹', structureType: '⿱⿳', index: -1, substitute: '', scaleX: 1, scaleY: 2, rightMove: 0, bottomMove: 0.2, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '䒑', structureType: '⿱⿳', index: -1, substitute: '', scaleX: 1, scaleY: 2, rightMove: 0, bottomMove: 0.2, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '丷', structureType: '⿱⿳', index: -1, substitute: '', scaleX: 1, scaleY: 2, rightMove: 0, bottomMove: 0.2, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+
+    { glyph: '日', structureType: '⿱', index: 1, substitute: '昔', scaleX: 1, scaleY: 1.67, rightMove: 0, bottomMove: -0.25, blankStartX: 0, blankStartY: 0, blankEndX: 1, blankEndY: 0.3 },
+    { glyph: '⻗', structureType: '⿱', index: 0, substitute: '', scaleX: 1, scaleY: 2, rightMove: 0, bottomMove: 0.25, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+
+    { glyph: '彳', structureType: '⿲', index: 0, substitute: '', scaleX: 1.5, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '米', structureType: '⿲', index: 1, substitute: '粑', scaleX: 2.5, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.68, blankStartY: 0, blankEndX: 1.25, blankEndY: 1.1 },
+
+    { glyph: '乚', structureType: '⿺', index: 0, substitute: '礼', scaleX: 2, scaleY: 1, rightMove: -0.25, bottomMove: 0, blankStartX: 0, blankStartY: 0, blankEndX: 0.25, blankEndY: 1 },
+    { glyph: '巴', structureType: '⿺', index: 0, substitute: '𠀧', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.5, blankStartY: 0, blankEndX: 1, blankEndY: 0.75 },
+    { glyph: '辶', structureType: '⿺', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
+    { glyph: '囗', structureType: '⿴', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.1, blankStartY: 0.1, blankEndX: 0.9, blankEndY: 0.9 },
+    { glyph: '门', structureType: '⿵', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.1, blankStartY: 0.3, blankEndX: 0.9, blankEndY: 1 },
+    { glyph: '門', structureType: '⿵', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.1, blankStartY: 0.3, blankEndX: 0.9, blankEndY: 1 },
+    { glyph: '冂', structureType: '⿵', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.1, blankStartY: 0.2, blankEndX: 0.9, blankEndY: 1 },
+    { glyph: '凵', structureType: '⿶', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.1, blankStartY: 0, blankEndX: 0.9, blankEndY: 0.8 },
+    { glyph: '匚', structureType: '⿷', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.2, blankStartY: 0.1, blankEndX: 1, blankEndY: 0.9 },
+    { glyph: '匸', structureType: '⿷', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.2, blankStartY: 0.1, blankEndX: 1, blankEndY: 0.9 },
+    { glyph: '气', structureType: '⿹', index: 0, substitute: '氤', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.13, blankStartY: 0.38, blankEndX: 0.71, blankEndY: 1 },
+    { glyph: '广', structureType: '⿸', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.2, blankStartY: 0.3, blankEndX: 1, blankEndY: 1 },
+    { glyph: '厂', structureType: '⿸', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.2, blankStartY: 0.2, blankEndX: 1, blankEndY: 1 },
+    { glyph: '尸', structureType: '⿸', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.2, blankStartY: 0.3, blankEndX: 1, blankEndY: 1 },
+    { glyph: '户', structureType: '⿸', index: 0, substitute: '', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.2, blankStartY: 0.3, blankEndX: 1, blankEndY: 1 },
+    { glyph: '虍', structureType: '⿸', index: 0, substitute: '虎', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.2, blankStartY: 0.55, blankEndX: 1, blankEndY: 1 },
+    
+    { glyph: '𠃌', structureType: '⿹', index: 0, substitute: '司', scaleX: 1, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0.0, blankStartY: 0.2, blankEndX: 0.8, blankEndY: 0.85 },
+];

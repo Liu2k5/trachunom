@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import GlyphShape from '@/components/GlyphShape';
 import { IDS_OPERATORS, IDS_OPERATOR_HINTS, collectLeaves, normalizeIdsComponents, parseIdsTree } from '@/lib/ids';
 import type { CompositionMatch, EntitySummary } from '@/lib/types';
 
@@ -262,7 +263,22 @@ export default function CompositionSearch({
                         </button>
                     </div>
 
-                    {/* Hàng 2: bảng ký tự bao */}
+                    {/* Hàng 2: xem trước hình chữ ghép từ công thức */}
+                    <div className="d-flex flex-wrap align-items-center gap-3 mt-3">
+                        <div className="composition-preview" title="Xem trước cấu tạo">
+                            {complete && normalizedFormula ? (
+                                <GlyphShape ids={normalizedFormula} sizeEm={4} />
+                            ) : (
+                                <span className="text-secondary">—</span>
+                            )}
+                        </div>
+                        <div className="small text-secondary" style={{ maxWidth: '26rem' }}>
+                            Xem trước hình chữ ghép từ công thức. Bộ nào chưa có chữ hiển thị được sẽ
+                            được tách tiếp thành các bộ con; phần không hiển thị được hiện dấu “—”.
+                        </div>
+                    </div>
+
+                    {/* Hàng 3: bảng ký tự bao */}
                     <div className="d-flex flex-wrap gap-1 mt-3">
                         {IDS_OPERATORS.map(operator => (
                             <button
@@ -277,7 +293,7 @@ export default function CompositionSearch({
                         ))}
                     </div>
 
-                    {/* Hàng 3: tra chữ theo âm đọc */}
+                    {/* Hàng 4: tra chữ theo âm đọc */}
                     <div className="mt-3">
                         <label className="form-label small mb-1" htmlFor="composition-pronunciation">
                             Tìm chữ theo âm đọc để chèn
@@ -325,7 +341,7 @@ export default function CompositionSearch({
                         </div>
                     </div>
 
-                    {/* Hàng 4: chữ đã có khớp với công thức */}
+                    {/* Hàng 5: chữ đã có khớp với công thức */}
                     <div className="mt-3">
                         <div className="small text-secondary mb-1">
                             {formula && !complete

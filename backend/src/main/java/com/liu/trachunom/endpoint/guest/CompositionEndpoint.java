@@ -6,13 +6,17 @@ import com.liu.trachunom.entity.entity.EntityX;
 import com.liu.trachunom.entity.structure.Structure;
 import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.entity.EntityService;
+import com.liu.trachunom.service.structure.ExpandedIdsIndexService;
 import com.liu.trachunom.service.structure.StructureService;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Tra cứu chữ đã có trong cơ sở dữ liệu từ xâu mô tả cấu tạo (IDS) mà người dùng đang soạn,
@@ -32,13 +36,49 @@ public class CompositionEndpoint {
     private final CharacterService characterService;
     private final StructureService structureService;
     private final EntityService entityService;
+    private final ExpandedIdsIndexService expandedIdsIndexService;
 
     public List<CompositionMatchDto> findCompositionMatches(String ids, Integer limit) {
         String query = ids == null ? "" : ids.trim();
         int max = limit == null ? DEFAULT_LIMIT : limit;
         List<CompositionMatchDto> matches = new ArrayList<>();
 
+        List<CharacterX> candidates = new ArrayList<>();
         for (CharacterX character : characterService.findByComposition(query, max)) {
+            if (character != null && character.getUnicode() != null) {
+                candidates.add(character);
+            }
+        }
+
+        // Chưa có chữ nào trùng khít xâu: tra tiếp theo dạng IDS đã mở rộng hoàn toàn
+        // (ví dụ ⿱⿰⿷匚矢⿱几又⿱幺小 khớp với 繄 dù dữ liệu chỉ lưu ⿱殹糸).
+        Set<Integer> expandedMatches = new HashSet<>();
+        boolean hasExact = candidates.stream()
+                .anyMatch(character -> character.getIds() != null && character.getIds().trim().equals(query));
+        if (!hasExact && !query.isEmpty()) {
+            List<CharacterX> expanded = new ArrayList<>();
+            for (Integer unicode : expandedIdsIndexService.findByExpandedIds(query, max)) {
+                CharacterX character = characterService.findByUnicode(unicode);
+                if (character == null || character.getUnicode() == null) {
+                    continue;
+                }
+                expandedMatches.add(character.getUnicode());
+                expanded.add(character);
+            }
+            if (!expanded.isEmpty()) {
+                List<CharacterX> merged = new ArrayList<>(expanded);
+                for (CharacterX character : candidates) {
+                    boolean duplicated = merged.stream()
+                            .anyMatch(item -> Objects.equals(item.getUnicode(), character.getUnicode()));
+                    if (!duplicated) {
+                        merged.add(character);
+                    }
+                }
+                candidates = merged;
+            }
+        }
+
+        for (CharacterX character : candidates) {
             if (character == null || character.getUnicode() == null) {
                 continue;
             }
@@ -50,7 +90,8 @@ public class CompositionEndpoint {
                     .unicode(character.getUnicode())
                     .entityId(findEntityId(character))
                     .ids(characterIds)
-                    .exact(characterIds != null && characterIds.trim().equals(query))
+                    .exact(expandedMatches.contains(character.getUnicode())
+                            || (characterIds != null && characterIds.trim().equals(query)))
                     .build());
         }
 

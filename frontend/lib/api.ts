@@ -1,8 +1,11 @@
 import type {
+    ApiConfig,
     CharacterInfo,
+    CharacterUpdatePayload,
     CompositionMatch,
     EntityDetail,
     EntitySummary,
+    EntityUpdatePayload,
     StructureNode,
     StructureSummary,
 } from '@/lib/types';
@@ -19,6 +22,37 @@ async function getJson<T>(path: string): Promise<T | null> {
         throw new Error(`Backend trả về ${response.status} cho ${path}`);
     }
     return (await response.json()) as T;
+}
+
+/** Gửi dữ liệu cập nhật (PUT) tới backend và trả về bản ghi sau khi lưu. */
+async function putJson<T>(path: string, body: unknown): Promise<T> {
+    const response = await fetch(`${BACKEND_URL}${path}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body ?? {}),
+        cache: 'no-store',
+    });
+    if (!response.ok) {
+        // Đọc thông báo lỗi của backend để hiển thị lại cho người dùng
+        const detail = await response.text().catch(() => '');
+        throw new Error(detail?.trim() || `Backend trả về ${response.status} cho ${path}`);
+    }
+    return (await response.json()) as T;
+}
+
+/** Cấu hình API: chức năng cập nhật từ điển có đang mở hay không. */
+export async function getApiConfig(): Promise<ApiConfig> {
+    return (await getJson<ApiConfig>('/api/config')) ?? {};
+}
+
+/** Cập nhật mô tả / trạng thái của một thực thể. */
+export async function updateEntity(id: number, payload: EntityUpdatePayload): Promise<void> {
+    await putJson(`/api/update/entities/${id}`, payload);
+}
+
+/** Cập nhật xâu IDS / số nét của một chữ. */
+export async function updateCharacter(unicode: number, payload: CharacterUpdatePayload): Promise<void> {
+    await putJson(`/api/update/characters/${unicode}`, payload);
 }
 
 /** Tra cứu theo quốc ngữ, chữ Nôm hoặc âm đọc. */

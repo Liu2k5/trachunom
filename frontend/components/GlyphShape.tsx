@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import DrawStructureTree from '@/components/DrawStructureTree';
 import { CJK_EXT_CHANGED, getCjkLevel } from '@/lib/cjkSupport';
 import type { CjkExtLevel } from '@/lib/cjkSupport';
+import { idsNodeToString, normalizeIdsComponents, parseIdsTree } from '@/lib/ids';
 import {
     applyShapeSubstitutions,
     collectShapeSubIds,
@@ -72,6 +73,44 @@ async function findSubstitute(ids: string, level?: CjkExtLevel): Promise<string 
     }
 }
 
+/** Số tầng tách IDS tối đa khi tìm chữ thay thế. */
+const MAX_SUBSTITUTION_DEPTH = 4;
+
+/**
+ * Tìm chữ thay thế cho một xâu IDS: ưu tiên chữ có thật khớp đúng xâu; nếu không
+ * có thì tách các thành phần con thành từng xâu và đệ quy tìm tiếp, để những
+ * cấu tạo con đã có chữ trong dữ liệu vẫn được thay bằng ký tự hiển thị được.
+ */
+async function resolveSubstitutes(
+    ids: string,
+    level: CjkExtLevel | undefined,
+    found: Map<string, string>,
+    depth = 0,
+): Promise<void> {
+    if (depth > MAX_SUBSTITUTION_DEPTH || !ids) {
+        return;
+    }
+
+    const substitute = await findSubstitute(ids, level);
+    if (substitute) {
+        found.set(ids, substitute);
+        return;
+    }
+
+    const tree = parseIdsTree(normalizeIdsComponents(ids));
+    if (!tree || tree.kind !== 'operator') {
+        return;
+    }
+
+    for (const child of tree.children) {
+        if (child.kind !== 'operator') {
+            // Bộ lá là một ký tự đơn: font đã quyết định hiển thị được hay không
+            continue;
+        }
+        await resolveSubstitutes(idsNodeToString(child), level, found, depth + 1);
+    }
+}
+
 /** Tra chữ thay thế cho từng cấu tạo con (chỉ khi cấu tạo đó đã có chữ trong dữ liệu). */
 async function loadSubstitutions(
     shape: ShapeNodeData,
@@ -84,10 +123,7 @@ async function loadSubstitutions(
 
     const found = new Map<string, string>();
     for (const id of ids) {
-        const substitute = await findSubstitute(id, level);
-        if (substitute) {
-            found.set(id, substitute);
-        }
+        await resolveSubstitutes(id, level, found);
     }
     return found.size > 0 ? found : undefined;
 }
@@ -102,14 +138,20 @@ async function loadSubstitutions(
  */
 export default function GlyphShape({
     structureId,
+    ids,
     sizeEm = 1.05,
 }: {
     structureId?: number;
+    /** Xâu IDS của chữ, dùng khi không có id cấu tạo (ví dụ từng chữ trong từ ghép). */
+    ids?: string;
     sizeEm?: number;
 }) {
-    const [shape, setShape] = useState<ShapeNodeData | null | undefined>(() =>
-        structureId != null ? shapeCache.get(structureId) : null,
-    );
+    const [shape, setShape] = useState<ShapeNodeData | null | undefined>(() => {
+        if (ids) {
+            return shapeFromIds(ids);
+        }
+        return structureId != null ? shapeCache.get(structureId) : null;
+    });
     const [substitutions, setSubstitutions] = useState<Map<string, string> | undefined>(undefined);
     // Mức CJK đọc ở client để không lệch khi thuỷ hoá (mặc định là mức cao nhất)
     const [level, setLevel] = useState<CjkExtLevel | undefined>(undefined);
@@ -122,6 +164,10 @@ export default function GlyphShape({
     }, []);
 
     useEffect(() => {
+        if (ids) {
+            setShape(shapeFromIds(ids));
+            return;
+        }
         if (structureId == null) {
             setShape(null);
             return;
@@ -151,7 +197,7 @@ export default function GlyphShape({
         return () => {
             cancelled = true;
         };
-    }, [structureId]);
+    }, [structureId, ids]);
 
     useEffect(() => {
         if (!shape) {
