@@ -3,14 +3,14 @@ package com.liu.trachunom.endpoint.guest;
 import com.liu.trachunom.entity.entity.EntityX;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.entity.EntityService;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
 public class SearchEndpoint {
     private final EntityService entityService;

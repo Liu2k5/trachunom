@@ -1,9 +1,9 @@
 package com.liu.trachunom.service.character;
 
 import com.liu.trachunom.repository.EntityRepository;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import org.springframework.stereotype.Service;
 
 import com.liu.trachunom.entity.character.CharacterX;
@@ -16,10 +16,11 @@ import java.util.Comparator;
 import java.util.List;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class CharacterService extends ListRepositoryService<CharacterX, Integer, CharacterRepository> {
+// Hilla (đã tắt): public class CharacterService extends ListRepositoryService<CharacterX, Integer, CharacterRepository> {
+public class CharacterService {
     private final CharacterRepository characterRepository;
     private final RadicalService radicalService;
     private final EntityRepository entityRepository;

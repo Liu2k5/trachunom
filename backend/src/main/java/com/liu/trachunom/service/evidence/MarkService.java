@@ -2,19 +2,20 @@ package com.liu.trachunom.service.evidence;
 import com.liu.trachunom.entity.evidence.Mark;
 import com.liu.trachunom.entity.evidence.MarkId;
 import com.liu.trachunom.repository.MarkRepository;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import java.util.List;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class MarkService extends ListRepositoryService<Mark, MarkId, MarkRepository> {
+// Hilla (đã tắt): public class MarkService extends ListRepositoryService<Mark, MarkId, MarkRepository> {
+public class MarkService {
     private final MarkRepository markRepository;
     public Mark findById(MarkId id) {
         return markRepository.findById(id).orElse(null);

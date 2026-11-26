@@ -9,13 +9,13 @@ import com.liu.trachunom.service.entity.EntityEvolutionService;
 import com.liu.trachunom.service.entity.EntityService;
 import com.liu.trachunom.service.entity.EvolutionDescriptionService;
 import jakarta.annotation.security.RolesAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-@BrowserCallable
+// Hilla (đã tắt): @BrowserCallable
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class EntityEvolutionEndpoint {

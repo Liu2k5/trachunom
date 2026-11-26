@@ -1,10 +1,6 @@
 package com.liu.trachunom.config;
 
-import com.vaadin.flow.spring.security.RequestUtil;
-import com.vaadin.flow.spring.security.VaadinSavedRequestAwareAuthenticationSuccessHandler;
-import com.vaadin.flow.spring.security.VaadinSecurityConfigurer;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,19 +24,13 @@ import java.nio.charset.StandardCharsets;
 @EnableWebSecurity
 public class SecurityConfig implements UserDetailsService {
 
-    @Autowired
-    private RequestUtil requestUtil;
-
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                .with(VaadinSecurityConfigurer.vaadin(),
-                        vaadinSecurityConfigurer -> vaadinSecurityConfigurer.loginView("/login"))
                 .headers(headers -> headers
                         .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
                 )
                 .csrf(csrf -> csrf
-                        .ignoringRequestMatchers(requestUtil::isFrameworkInternalRequest)
                         .ignoringRequestMatchers("/login")
                         // API tra cứu/cập nhật dùng JSON thuần, không có form-bound token.
                         // Riêng API cập nhật chỉ tồn tại khi app.api.update.enabled=true.
@@ -48,12 +38,7 @@ public class SecurityConfig implements UserDetailsService {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/VAADIN/**",
-                                "/vaadinServlet/**",
-                                "/frontend/**",
-                                "/frontend-es5/**",
-                                "/frontend-es6/**",
-                                "/HILLA/**",
+                                "/",
                                 "/images/**",
                                 "/icons/**",
                                 "/favicon.ico",
@@ -63,20 +48,12 @@ public class SecurityConfig implements UserDetailsService {
                                 "/login",
                                 "/login/**"
                         ).permitAll()
-                        .requestMatchers(
-                                "/search",
-                                "/entity/**"
-                        ).permitAll()
-                        // API tra cứu chỉ đọc cho frontend Next.js
+                        // API tra cứu (chỉ đọc) và API quản lý của frontend Next.js
                         .requestMatchers("/api/**").permitAll()
-                        .requestMatchers("/admin/**")
-                        .hasRole("ADMIN")
-                        .requestMatchers(requestUtil::isFrameworkInternalRequest).permitAll()
+                        .anyRequest().permitAll()
                 )
                 .formLogin(form -> form
-                        .loginPage("/login")
                         .loginProcessingUrl("/login")
-                        .successHandler(new VaadinSavedRequestAwareAuthenticationSuccessHandler())
                         .failureHandler(loginFailureHandler())
                         .permitAll()
                 )

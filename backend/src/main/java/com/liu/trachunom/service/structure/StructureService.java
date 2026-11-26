@@ -8,9 +8,9 @@ import java.util.Queue;
 
 import com.liu.trachunom.entity.structure.StructureComponent;
 import com.liu.trachunom.repository.StructureComponentRepository;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import org.springframework.stereotype.Service;
 
 import com.liu.trachunom.entity.structure.Structure;
@@ -20,10 +20,11 @@ import com.liu.trachunom.repository.StructureRepository;
 import lombok.RequiredArgsConstructor;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class StructureService extends ListRepositoryService<Structure, Long, StructureRepository> {
+// Hilla (đã tắt): public class StructureService extends ListRepositoryService<Structure, Long, StructureRepository> {
+public class StructureService {
 
     private final StructureClassificationService structureClassificationService;
     private final StructureRepository structureRepository;

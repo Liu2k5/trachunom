@@ -1,15 +1,15 @@
 package com.liu.trachunom.endpoint.guest;
 
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 public class AuthEndpoint {
 
     public record AuthInfo(boolean loggedIn, String username, List<String> roles) {}

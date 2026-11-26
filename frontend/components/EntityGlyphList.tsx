@@ -96,7 +96,6 @@ export default function EntityGlyphList({items, tight = false}: {items?: EntityS
                         <Link
                             href={`/entity/${id}`}
                             className="entity-strip__link"
-                            title={item.qnguString}
                             ref={element => {
                                 if (element) {
                                     linkRefs.current.set(index, element);

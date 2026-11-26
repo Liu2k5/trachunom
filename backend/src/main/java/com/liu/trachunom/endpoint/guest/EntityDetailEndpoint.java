@@ -15,15 +15,17 @@ import com.liu.trachunom.service.evidence.MarkService;
 import com.liu.trachunom.service.example.ExampleService;
 import com.liu.trachunom.service.structure.StructureComponentService;
 import com.liu.trachunom.service.structure.StructureService;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
+@Service
 @RequiredArgsConstructor
 public class EntityDetailEndpoint {
     private final EntityService entityService;

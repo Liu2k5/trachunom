@@ -3,9 +3,9 @@ package com.liu.trachunom.service.meaning;
 import com.liu.trachunom.entity.meaning.Explanation;
 import com.liu.trachunom.entity.meaning.Meaning;
 import com.liu.trachunom.repository.ExplanationRepository;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import org.springframework.stereotype.Service;
 
 
@@ -15,10 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class ExplanationService extends ListRepositoryService<Explanation, Long, ExplanationRepository> {
+// Hilla (đã tắt): public class ExplanationService extends ListRepositoryService<Explanation, Long, ExplanationRepository> {
+public class ExplanationService {
 
     private final ExplanationRepository explanationRepository;
 

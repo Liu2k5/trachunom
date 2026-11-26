@@ -5,12 +5,12 @@ import com.liu.trachunom.entity.example.Example;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.example.ExampleService;
 import jakarta.annotation.security.RolesAllowed;
-import com.vaadin.hilla.Endpoint;
+// Hilla (đã tắt): import com.vaadin.hilla.Endpoint;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 
-@Endpoint
+// Hilla (đã tắt): @Endpoint
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class ExampleEndpoint {

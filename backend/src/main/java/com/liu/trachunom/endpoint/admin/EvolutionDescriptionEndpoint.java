@@ -2,13 +2,13 @@ package com.liu.trachunom.endpoint.admin;
 
 import com.liu.trachunom.entity.entity.EvolutionDescription;
 import com.liu.trachunom.service.entity.EvolutionDescriptionService;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import jakarta.annotation.security.RolesAllowed;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 
-@BrowserCallable
+// Hilla (đã tắt): @BrowserCallable
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class EvolutionDescriptionEndpoint {

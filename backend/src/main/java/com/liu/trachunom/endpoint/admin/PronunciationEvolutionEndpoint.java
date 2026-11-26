@@ -6,10 +6,10 @@ import com.liu.trachunom.entity.pronunciation.PronunciationEvolutionId;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.pronunciation.PronunciationEvolutionService;
 import jakarta.annotation.security.RolesAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 
-@BrowserCallable
+// Hilla (đã tắt): @BrowserCallable
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class PronunciationEvolutionEndpoint {

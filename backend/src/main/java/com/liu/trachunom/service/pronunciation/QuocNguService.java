@@ -2,9 +2,9 @@ package com.liu.trachunom.service.pronunciation;
 
 import java.util.List;
 
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import org.springframework.stereotype.Service;
 
 import com.liu.trachunom.entity.pronunciation.QuocNgu;
@@ -14,10 +14,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class QuocNguService extends ListRepositoryService<QuocNgu, Long, QuocNguRepository> {
+// Hilla (đã tắt): public class QuocNguService extends ListRepositoryService<QuocNgu, Long, QuocNguRepository> {
+public class QuocNguService {
     private final QuocNguRepository quocNguRepository;
     
     public List<String> findAllPronunciations() {

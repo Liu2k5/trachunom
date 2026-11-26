@@ -5,12 +5,12 @@ import com.liu.trachunom.entity.character.Radical;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.character.RadicalService;
 import jakarta.annotation.security.RolesAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 
-@BrowserCallable
+// Hilla (đã tắt): @BrowserCallable
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class RadicalEndpoint {

@@ -7,11 +7,11 @@ import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.structure.StructureComponentService;
 import com.liu.trachunom.service.structure.StructureService;
 import jakarta.annotation.security.RolesAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 
-@BrowserCallable
+// Hilla (đã tắt): @BrowserCallable
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class StructureComponentEndpoint {

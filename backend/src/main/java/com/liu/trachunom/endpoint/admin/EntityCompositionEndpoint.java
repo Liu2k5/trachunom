@@ -7,14 +7,14 @@ import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.entity.EntityCompositionService;
 import com.liu.trachunom.service.entity.EntityService;
 import jakarta.annotation.security.RolesAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
-@BrowserCallable
+// Hilla (đã tắt): @BrowserCallable
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class EntityCompositionEndpoint {

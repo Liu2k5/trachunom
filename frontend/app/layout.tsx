@@ -40,6 +40,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                                     Ghép chữ
                                 </Link>
                             </li>
+                            <li className="nav-item">
+                                <Link className="nav-link" href="/admin">
+                                    Quản lý
+                                </Link>
+                            </li>
                         </ul>
                         <AppToolbar theme={theme} />
                     </div>

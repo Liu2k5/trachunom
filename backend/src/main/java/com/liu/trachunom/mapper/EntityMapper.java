@@ -37,8 +37,8 @@ import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureClassificationService;
 import com.liu.trachunom.service.structure.StructureService;
 import com.liu.trachunom.service.structure.StructureTypeService;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -49,8 +49,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Component
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
 @Slf4j
 public class EntityMapper {
@@ -121,6 +121,7 @@ public class EntityMapper {
             return null;
         }
         return CharacterDto.builder()
+                .unicode(entity.getUnicode())
                 .characterString(Character.toString(entity.getUnicode()))
                 .radical(entity.getRadical() != null ? toRadicalDto(entity.getRadical()) : null)
                 .additionalStrokeNumber(entity.getAdditionalStrokeNumber())

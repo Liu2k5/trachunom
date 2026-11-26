@@ -3,9 +3,9 @@ package com.liu.trachunom.service.character;
 import com.liu.trachunom.entity.character.TradSimpStandard;
 import com.liu.trachunom.entity.character.TradSimpStandardId;
 import com.liu.trachunom.repository.TradSimpStandardRepository;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,10 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class TradSimpStandardService extends ListRepositoryService<TradSimpStandard, TradSimpStandardId, TradSimpStandardRepository> {
+// Hilla (đã tắt): public class TradSimpStandardService extends ListRepositoryService<TradSimpStandard, TradSimpStandardId, TradSimpStandardRepository> {
+public class TradSimpStandardService {
     private final TradSimpStandardRepository tradSimpStandardRepository;
 
     public TradSimpStandard findById(TradSimpStandardId id) {

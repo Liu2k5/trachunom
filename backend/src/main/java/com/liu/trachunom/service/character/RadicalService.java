@@ -2,9 +2,9 @@ package com.liu.trachunom.service.character;
 
 import java.util.List;
 
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import org.springframework.stereotype.Service;
 
 import com.liu.trachunom.entity.character.Radical;
@@ -13,10 +13,11 @@ import com.liu.trachunom.repository.RadicalRepository;
 import lombok.RequiredArgsConstructor;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class RadicalService extends ListRepositoryService<Radical, String, RadicalRepository> {
+// Hilla (đã tắt): public class RadicalService extends ListRepositoryService<Radical, String, RadicalRepository> {
+public class RadicalService {
     private final RadicalRepository radicalRepository;
 
     public List<Radical> findAll() {

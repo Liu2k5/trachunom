@@ -5,13 +5,13 @@ import com.liu.trachunom.entity.evidence.Image;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.evidence.ImageService;
 import jakarta.annotation.security.RolesAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-@BrowserCallable
+// Hilla (đã tắt): @BrowserCallable
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class ImageEndpoint {

@@ -34,7 +34,7 @@ const STRUCTURE_METRICS: StructureMetricsRow[] = [
     {character: '口', width: 0.67, height: 0.67},
     {character: '可', width: 1, height: 1},
     {character: '垚', width: 2, height: 2},
-    {character: '女', innerWidth: 0.6, innerHeight: 0.6},
+    {character: '女', width: 0.75, height: 0.75, innerWidth: 0.6, innerHeight: 0.6},
     {character: '宀', height: 0.33},
     {character: '巴', innerWidth: 0.5, innerHeight: 0.8},
     {character: '扌', width: 0.67},
@@ -48,6 +48,8 @@ const STRUCTURE_METRICS: StructureMetricsRow[] = [
     {character: '糹', width: 0.67},
     {character: '罒', width: 2, height: 0.67},
     {character: '艹', height: 0.33},
+    {character: '䒑', height: 0.33},
+    {character: '丷', height: 0.33},
     {character: '衤', width: 0.75},
     {character: '辶', innerWidth: 0.7, innerHeight: 0.9},
     {character: '釒', width: 0.67},
@@ -55,6 +57,10 @@ const STRUCTURE_METRICS: StructureMetricsRow[] = [
     {character: '𡿨', width: 0.5},
     {character: '虍', innerWidth: 0.8, innerHeight: 0.45},
     {character: '𠃌', innerWidth: 0.8, innerHeight: 0.8},
+    {character: '糹', width: 0.75},
+    {character: '木', width: 0.75, height: 0.75},
+    {character: '山', width: 0.75, height: 0.75},
+
 ];
 
 const metricsByCharacter = new Map<string, StructureMetricsRow>();

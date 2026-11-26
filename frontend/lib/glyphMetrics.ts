@@ -31,6 +31,8 @@ export const ADJUSTMENTS: GlyphDictionary[] = [
     { glyph: '飠', structureType: '⿰', index: 0, substitute: '飴', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
     { glyph: '貝', structureType: '⿰', index: 0, substitute: '財', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
     { glyph: '釒', structureType: '⿰', index: 0, substitute: '鉑', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
+    { glyph: '糹', structureType: '⿰', index: 0, substitute: '絲', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
+    { glyph: '木', structureType: '⿰', index: 0, substitute: '相', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
 
     { glyph: '彳', structureType: '⿰', index: 0, substitute: '', scaleX: 2, scaleY: 1, rightMove: 0, bottomMove: 0, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
     { glyph: '女', structureType: '⿰', index: 0, substitute: '如', scaleX: 2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.75, blankStartY: 0, blankEndX: 1.25, blankEndY: 1.1 },

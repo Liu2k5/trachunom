@@ -8,13 +8,13 @@ import com.liu.trachunom.service.entity.EntityService;
 import com.liu.trachunom.service.example.ExampleService;
 import com.liu.trachunom.service.example.ExampleWordService;
 import jakarta.annotation.security.RolesAllowed;
-import com.vaadin.hilla.Endpoint;
+// Hilla (đã tắt): import com.vaadin.hilla.Endpoint;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-@Endpoint
+// Hilla (đã tắt): @Endpoint
 @RolesAllowed("ADMIN")
 @RequiredArgsConstructor
 public class ExampleWordEndpoint {

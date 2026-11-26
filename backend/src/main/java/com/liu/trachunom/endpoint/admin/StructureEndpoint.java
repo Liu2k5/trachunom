@@ -6,15 +6,15 @@ import com.liu.trachunom.entity.structure.Structure;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.structure.StructureService;
 import com.liu.trachunom.service.structure.StructureComponentService;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
 public class StructureEndpoint {
     private final StructureService structureService;

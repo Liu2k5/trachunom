@@ -16,9 +16,9 @@ import com.liu.trachunom.service.pronunciation.PronunciationService;
 import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureClassificationService;
 import com.liu.trachunom.service.structure.StructureService;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import org.springframework.stereotype.Service;
 
 import com.liu.trachunom.repository.EntityRepository;
@@ -29,10 +29,11 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class EntityService extends ListRepositoryService<EntityX, Long, EntityRepository> {
+// Hilla (đã tắt): public class EntityService extends ListRepositoryService<EntityX, Long, EntityRepository> {
+public class EntityService {
     private final CharacterService characterService;
     private final EntityRepository entityRepository;
     private final EntityCompositionService entityCompositionService;

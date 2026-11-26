@@ -4,9 +4,9 @@ import com.liu.trachunom.entity.meaning.Meaning;
 import com.liu.trachunom.entity.meaning.MeaningExplanation;
 import com.liu.trachunom.entity.meaning.MeaningExplanationId;
 import com.liu.trachunom.repository.MeaningExplanationRepository;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,10 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class MeaningExplanationService extends ListRepositoryService<MeaningExplanation, MeaningExplanationId, MeaningExplanationRepository> {
+// Hilla (đã tắt): public class MeaningExplanationService extends ListRepositoryService<MeaningExplanation, MeaningExplanationId, MeaningExplanationRepository> {
+public class MeaningExplanationService {
     private final MeaningExplanationRepository meaningExplanationRepository;
 
     public MeaningExplanation findById(MeaningExplanationId id) {

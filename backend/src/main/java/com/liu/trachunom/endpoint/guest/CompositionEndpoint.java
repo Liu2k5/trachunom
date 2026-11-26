@@ -8,9 +8,10 @@ import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.entity.EntityService;
 import com.liu.trachunom.service.structure.ExpandedIdsIndexService;
 import com.liu.trachunom.service.structure.StructureService;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -26,8 +27,9 @@ import java.util.Set;
  * {@code Structure}; khi có cấu tạo thì trả kèm {@code structureId} để vẽ đúng như phần còn lại
  * của ứng dụng.
  */
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
+@Service
 @RequiredArgsConstructor
 public class CompositionEndpoint {
 

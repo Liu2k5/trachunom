@@ -6,9 +6,9 @@ import com.liu.trachunom.entity.pronunciation.Pronunciation;
 import com.liu.trachunom.repository.EntityRepository;
 import com.liu.trachunom.repository.MeaningRepository;
 import com.liu.trachunom.repository.PronunciationRepository;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,10 +17,11 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class MeaningService extends ListRepositoryService<Meaning, Long, MeaningRepository> {
+// Hilla (đã tắt): public class MeaningService extends ListRepositoryService<Meaning, Long, MeaningRepository> {
+public class MeaningService {
     private final MeaningRepository meaningRepository;
     private final EntityRepository  entityRepository;
     private final PronunciationRepository pronunciationRepository;

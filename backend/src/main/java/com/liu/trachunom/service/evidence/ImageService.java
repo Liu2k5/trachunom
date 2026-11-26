@@ -1,18 +1,19 @@
 package com.liu.trachunom.service.evidence;
 import com.liu.trachunom.entity.evidence.Image;
 import com.liu.trachunom.repository.ImageRepository;
-import com.vaadin.hilla.crud.ListRepositoryService;
+// Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
-import com.vaadin.hilla.BrowserCallable;
+// Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
+// Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import java.util.List;
 @Service
-@BrowserCallable
-@AnonymousAllowed
+// Hilla (đã tắt): @BrowserCallable
+// Hilla (đã tắt): @AnonymousAllowed
 @RequiredArgsConstructor
-public class ImageService extends ListRepositoryService<Image, Long, ImageRepository> {
+// Hilla (đã tắt): public class ImageService extends ListRepositoryService<Image, Long, ImageRepository> {
+public class ImageService {
     private final ImageRepository imageRepository;
     public Image findById(Long id) {
         return imageRepository.findById(id).orElse(null);
