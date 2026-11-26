@@ -57,6 +57,41 @@ export function collectShapeSubIds(node: ShapeNodeData, output: string[] = []): 
     return output;
 }
 
+/** Kích thước của một chữ trong bảng metrics, chỉ khi có đủ cả width lẫn height. */
+export function metricsSizeOf(character: string | undefined): IdsSize | undefined {
+    const metrics = findStructureMetrics(character);
+    return metrics?.width != null && metrics?.height != null
+        ? { width: metrics.width, height: metrics.height }
+        : undefined;
+}
+
+/**
+ * Gán kích thước đã biết cho các mắt theo xâu IDS của chúng.
+ *
+ * Một xâu cấu tạo con (ví dụ {@code ⿱幺小}) được so với bảng `structureMetrics`:
+ * nếu ứng với một chữ có đủ width và height thì dùng luôn kích thước đó, còn
+ * không thì để trống và `DrawStructureTree` tiếp tục chia nhỏ để tính.
+ */
+export function applyShapeSizes(
+    node: ShapeNodeData,
+    sizes: Map<string, IdsSize> | undefined,
+): ShapeNodeData {
+    if (!sizes || sizes.size === 0 || node.substituted) {
+        return node;
+    }
+    const children = (node.children ?? []).filter(child => child != null);
+    if (children.length === 0) {
+        return node;
+    }
+
+    const mapped: ShapeNodeData = {
+        ...node,
+        children: children.map(child => applyShapeSizes(child, sizes)),
+    };
+    const own = sizes.get(shapeNodeToIds(node));
+    return own ? { ...mapped, size: own } : mapped;
+}
+
 /**
  * Thay một cấu tạo con đã có chữ trong dữ liệu bằng chính chữ đó, để hình vẽ
  * dùng lại ký tự có thật thay vì ghép lại từ các bộ (giống `SubstitutedGlyph`
@@ -69,30 +104,37 @@ export function collectShapeSubIds(node: ShapeNodeData, output: string[] = []): 
 export function applyShapeSubstitutions(
     node: ShapeNodeData,
     substitutions: Map<string, string> | undefined,
+    sizes?: Map<string, IdsSize>,
     root = true,
 ): ShapeNodeData {
-    if (!substitutions || substitutions.size === 0) {
-        return node;
-    }
-    if (!root) {
-        const replacement = substitutions.get(shapeNodeToIds(node));
-        if (replacement) {
-            const metrics = findStructureMetrics(replacement);
-            const width = metrics?.width;
-            const height = metrics?.height;
-            return {
-                character: replacement,
-                substituted: true,
-                children: (node.children ?? []).filter(child => child != null),
-                size: width != null && height != null ? { width, height } : undefined,
-            };
-        }
-    }
     const children = (node.children ?? []).filter(child => child != null);
+    if (root) {
+        if (children.length === 0) {
+            return node;
+        }
+        return {
+            ...node,
+            children: children.map(child => applyShapeSubstitutions(child, substitutions, sizes, false)),
+        };
+    }
+
+    const ids = shapeNodeToIds(node);
+    const replacement = substitutions?.get(ids);
+    if (replacement) {
+        return {
+            character: replacement,
+            substituted: true,
+            children,
+            size: sizes?.get(ids) ?? metricsSizeOf(replacement),
+        };
+    }
     if (children.length === 0) {
         return node;
     }
-    return { ...node, children: children.map(child => applyShapeSubstitutions(child, substitutions, false)) };
+    return {
+        ...node,
+        children: children.map(child => applyShapeSubstitutions(child, substitutions, sizes, false)),
+    };
 }
 
 /** Chữ có hiển thị được với mức CJK đang chọn không. */

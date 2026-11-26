@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ADMIN_RESOURCES } from '@/lib/adminResources';
+import FilterSelect from '@/components/admin/FilterSelect';
+import { ADMIN_RESOURCES, LOOKUP_PATHS } from '@/lib/adminResources';
 import type { AdminField, AdminLookups, AdminResource, AdminRow } from '@/lib/adminResources';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -60,12 +61,25 @@ function toPayload(resource: AdminResource, draft: Draft, creating: boolean): Ad
     return payload;
 }
 
-/** Giá trị khóa chính của một dòng, dùng cho đường dẫn sửa/xoá. */
-function idOf(resource: AdminResource, row?: AdminRow | null): string | null {
+/** Các trường tạo nên khóa của một bản ghi (khóa đơn hay khóa ghép). */
+function keyFieldsOf(resource: AdminResource): string[] {
+    if (resource.idFields && resource.idFields.length > 0) {
+        return resource.idFields;
+    }
     const idField = resource.fields.find(field => field.idField);
-    const key = idField?.key ?? 'id';
-    const value = row?.[key];
-    return value == null ? null : String(value);
+    return [idField?.key ?? 'id'];
+}
+
+/** Đường dẫn khóa của một dòng, dùng cho sửa/xoá (`/api/admin/{key}/{a}/{b}`). */
+function idPath(resource: AdminResource, row?: AdminRow | null): string[] | null {
+    if (!row) {
+        return null;
+    }
+    const segments = keyFieldsOf(resource).map(key => row[key]);
+    if (segments.some(value => value == null || value === '')) {
+        return null;
+    }
+    return segments.map(value => String(value));
 }
 
 function formatCell(value: unknown): string {
@@ -80,6 +94,23 @@ function formatCell(value: unknown): string {
     }
     return String(value);
 }
+
+/** Nhãn hiển thị cho một thực thể trong danh sách của ví dụ. */
+function entityLabel(entity: unknown, fallbackId: string): string {
+    if (entity != null && typeof entity === 'object') {
+        const row = entity as AdminRow;
+        const text = `${row.hnomString == null ? '' : String(row.hnomString)} ${
+            row.qnguString == null ? '' : String(row.qnguString)
+        }`.trim();
+        if (text) {
+            return text;
+        }
+    }
+    return `#${fallbackId}`;
+}
+
+/** Một thực thể trong mảng của ví dụ (thứ tự trong mảng chính là vị trí). */
+type ExampleWordItem = { entityId: string; label: string };
 
 /**
  * Bảng điều khiển quản lý từ điển: mỗi tab là một tài nguyên (ký tự, thực thể,
@@ -98,6 +129,19 @@ export default function DictionaryAdmin() {
     const [creating, setCreating] = useState(false);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');
+    // Nhóm giải nghĩa nguồn gốc của ý nghĩa đang chọn (tab “Nhóm giải nghĩa”)
+    const [originId, setOriginId] = useState('');
+    const [originSaving, setOriginSaving] = useState(false);
+    const [originStatus, setOriginStatus] = useState('');
+    const [originFailed, setOriginFailed] = useState(false);
+    // Mảng thực thể của ví dụ đang chọn (tab “Ví dụ”)
+    const [words, setWords] = useState<ExampleWordItem[]>([]);
+    const [wordsLoading, setWordsLoading] = useState(false);
+    const [wordsSaving, setWordsSaving] = useState(false);
+    const [wordsStatus, setWordsStatus] = useState('');
+    const [wordsFailed, setWordsFailed] = useState(false);
+    const [newWordEntity, setNewWordEntity] = useState('');
+    const [dragIndex, setDragIndex] = useState<number | null>(null);
 
     const resource = useMemo(
         () => ADMIN_RESOURCES.find(item => item.key === activeKey) ?? ADMIN_RESOURCES[0],
@@ -150,6 +194,65 @@ export default function DictionaryAdmin() {
         setMessage('');
     };
 
+    // Khi chọn một nhóm giải nghĩa: nạp quan hệ gốc hiện tại của ý nghĩa đó
+    useEffect(() => {
+        setOriginId('');
+        setOriginStatus('');
+        setOriginFailed(false);
+        if (resource.key !== 'meaning-explanations' || selected == null) {
+            return;
+        }
+        const meaningId = selected.meaningId;
+        if (meaningId == null) {
+            return;
+        }
+        let cancelled = false;
+        fetch(`/api/admin/meanings?q=${encodeURIComponent(String(meaningId))}&limit=1`)
+            .then(response => (response.ok ? (response.json() as Promise<AdminRow[]>) : []))
+            .then(rows => {
+                const row = (rows ?? []).find(item => String(item.id) === String(meaningId)) ?? rows?.[0];
+                if (!cancelled) {
+                    setOriginId(row?.originId == null ? '' : String(row.originId));
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setOriginId('');
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [resource.key, selected]);
+
+    /** Lưu nhóm giải nghĩa nguồn gốc cho ý nghĩa đang chọn. */
+    const saveOrigin = async () => {
+        const meaningId = selected?.meaningId;
+        if (meaningId == null) {
+            return;
+        }
+        setOriginSaving(true);
+        setOriginStatus('');
+        setOriginFailed(false);
+        try {
+            const response = await fetch(`/api/admin/meanings/${meaningId}/origin`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ originId: originId === '' ? null : Number(originId) }),
+            });
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            setOriginStatus('Đã lưu quan hệ gốc.');
+        } catch (cause) {
+            setOriginFailed(true);
+            setOriginStatus(cause instanceof Error ? cause.message : 'Không lưu được quan hệ gốc');
+        } finally {
+            setOriginSaving(false);
+        }
+    };
+
     const startCreate = () => {
         setSelected(null);
         setCreating(true);
@@ -157,17 +260,119 @@ export default function DictionaryAdmin() {
         setMessage('');
     };
 
+    /** Nạp danh sách thực thể (đã sắp theo vị trí) của một ví dụ. */
+    const loadWords = useCallback(async (exampleId: string) => {
+        setWordsLoading(true);
+        try {
+            const response = await fetch(`/api/admin/examples?q=${encodeURIComponent(exampleId)}&limit=1`);
+            const rows = response.ok ? ((await response.json()) as AdminRow[]) : [];
+            const row = (rows ?? []).find(item => String(item.id) === exampleId) ?? rows?.[0];
+            const list = Array.isArray(row?.exampleWords) ? (row?.exampleWords as AdminRow[]) : [];
+            setWords(
+                list
+                    .filter(word => word != null && word.entityId != null)
+                    .sort((left, right) => Number(left.position ?? 0) - Number(right.position ?? 0))
+                    .map(word => ({
+                        entityId: String(word.entityId),
+                        label: entityLabel(word.entity, String(word.entityId)),
+                    })),
+            );
+        } catch {
+            setWords([]);
+        } finally {
+            setWordsLoading(false);
+        }
+    }, []);
+
+    // Mỗi lần chọn một ví dụ khác: nạp lại mảng thực thể của ví dụ đó
+    useEffect(() => {
+        setWords([]);
+        setWordsStatus('');
+        setWordsFailed(false);
+        setNewWordEntity('');
+        if (resource.key !== 'examples' || selected == null || selected.id == null) {
+            return;
+        }
+        void loadWords(String(selected.id));
+    }, [resource.key, selected, loadWords]);
+
+    /** Thêm một thực thể vào cuối mảng của ví dụ (cho phép lặp lại trong câu). */
+    const addWord = async () => {
+        if (!newWordEntity) {
+            return;
+        }
+        let label = `#${newWordEntity}`;
+        try {
+            const response = await fetch(`/api/admin/entities?q=${encodeURIComponent(newWordEntity)}&limit=1`);
+            const rows = response.ok ? ((await response.json()) as AdminRow[]) : [];
+            label = entityLabel(rows?.[0], newWordEntity);
+        } catch {
+            // Giữ nhãn tạm nếu không đọc được thông tin thực thể
+        }
+        setWords(previous => [...previous, { entityId: newWordEntity, label }]);
+        setNewWordEntity('');
+        setWordsFailed(false);
+        setWordsStatus('');
+    };
+
+    /** Bỏ một thực thể khỏi mảng (chưa ghi xuống cơ sở dữ liệu cho tới khi lưu). */
+    const removeWord = (index: number) => {
+        setWords(previous => previous.filter((_, current) => current !== index));
+    };
+
+    /** Đổi chỗ hai thực thể trong mảng (kéo thả). */
+    const moveWord = (from: number, to: number) => {
+        if (from === to) {
+            return;
+        }
+        setWords(previous => {
+            const next = [...previous];
+            const [item] = next.splice(from, 1);
+            next.splice(to, 0, item);
+            return next;
+        });
+    };
+
+    /** Ghi đè toàn bộ quan hệ thực thể của ví dụ theo đúng thứ tự trong mảng. */
+    const saveWords = async () => {
+        const exampleId = selected?.id;
+        if (exampleId == null) {
+            return;
+        }
+        setWordsSaving(true);
+        setWordsStatus('');
+        setWordsFailed(false);
+        try {
+            const response = await fetch(`/api/admin/examples/${exampleId}/words`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ entityIds: words.map(word => Number(word.entityId)) }),
+            });
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string };
+                throw new Error(payload.error || `Backend trả về ${response.status}`);
+            }
+            await loadWords(String(exampleId));
+            setWordsStatus('Đã lưu thứ tự thực thể của ví dụ.');
+        } catch (cause) {
+            setWordsFailed(true);
+            setWordsStatus(cause instanceof Error ? cause.message : 'Không lưu được danh sách thực thể');
+        } finally {
+            setWordsSaving(false);
+        }
+    };
+
     const save = async () => {
         setSaving(true);
         setMessage('');
         setError('');
         try {
-            const id = creating ? null : idOf(resource, selected);
-            const url = creating || id == null
+            const segments = creating ? null : idPath(resource, selected);
+            const url = creating || segments == null
                 ? `/api/admin/${resource.key}`
-                : `/api/admin/${resource.key}/${encodeURIComponent(id)}`;
+                : `/api/admin/${resource.key}/${segments.map(encodeURIComponent).join('/')}`;
             const response = await fetch(url, {
-                method: creating || id == null ? 'POST' : 'PUT',
+                method: creating || segments == null ? 'POST' : 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(toPayload(resource, draft, creating)),
             });
@@ -186,20 +391,21 @@ export default function DictionaryAdmin() {
     };
 
     const remove = async () => {
-        const id = idOf(resource, selected);
-        if (id == null) {
+        const segments = idPath(resource, selected);
+        if (segments == null) {
             return;
         }
-        if (!window.confirm(`Xoá bản ghi ${id}?`)) {
+        if (!window.confirm(`Xoá bản ghi ${segments.join(' - ')}?`)) {
             return;
         }
         setSaving(true);
         setMessage('');
         setError('');
         try {
-            const response = await fetch(`/api/admin/${resource.key}/${encodeURIComponent(id)}`, {
-                method: 'DELETE',
-            });
+            const response = await fetch(
+                `/api/admin/${resource.key}/${segments.map(encodeURIComponent).join('/')}`,
+                { method: 'DELETE' },
+            );
             if (!response.ok) {
                 throw new Error(`Backend trả về ${response.status}`);
             }
@@ -216,6 +422,8 @@ export default function DictionaryAdmin() {
 
     const renderField = (field: AdminField) => {
         const value = draft[field.key];
+        // Khóa tự tăng (id) thì không sửa; khóa ghép (bảng nối) vẫn sửa được —
+        // backend sẽ xoá bản ghi cũ và tạo bản ghi theo khóa mới.
         const disabled = saving || (field.idField && !creating && !field.alwaysEditable);
         const id = `admin-${resource.key}-${field.key}`;
 
@@ -246,22 +454,18 @@ export default function DictionaryAdmin() {
                     <label className="form-label small mb-1" htmlFor={id}>
                         {field.label}
                     </label>
-                    <select
+                    <FilterSelect
                         id={id}
-                        className="form-select form-select-sm"
+                        options={options}
                         value={typeof value === 'string' ? value : ''}
                         disabled={disabled}
-                        onChange={event =>
-                            setDraft(previous => ({ ...previous, [field.key]: event.target.value }))
+                        placeholder={field.label}
+                        remotePath={field.optionsKey ? LOOKUP_PATHS[field.optionsKey] : undefined}
+                        remoteKey={field.optionsKey}
+                        onChange={next =>
+                            setDraft(previous => ({ ...previous, [field.key]: next }))
                         }
-                    >
-                        <option value="">— (không đặt) —</option>
-                        {options.map(option => (
-                            <option key={option.id} value={option.id}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
+                    />
                 </div>
             );
         }
@@ -391,11 +595,12 @@ export default function DictionaryAdmin() {
                                 )}
                                 {!loading &&
                                     rows.map((row, index) => {
-                                        const id = idOf(resource, row);
-                                        const active = selected != null && id != null && idOf(resource, selected) === id;
+                                        const path = idPath(resource, row);
+                                        const active = selected != null && path != null
+                                            && idPath(resource, selected)?.join('/') === path.join('/');
                                         return (
                                             <tr
-                                                key={id ?? index}
+                                                key={path?.join('-') ?? index}
                                                 role="button"
                                                 className={active ? 'table-primary' : undefined}
                                                 onClick={() => selectRow(row)}
@@ -466,6 +671,131 @@ export default function DictionaryAdmin() {
                                     </button>
                                 </div>
                             </form>
+                        )}
+
+                        {resource.key === 'meaning-explanations' && selected != null && (
+                            <div className="border-top mt-3 pt-3">
+                                <h3 className="h6 mb-1">Quan hệ gốc</h3>
+                                <p className="small text-secondary mb-2">
+                                    Chọn một nhóm giải nghĩa khác làm nguồn gốc cho nhóm này
+                                    {selected.meaningId != null ? ` (#${selected.meaningId})` : ''}.
+                                </p>
+                                <FilterSelect
+                                    id="admin-meaning-origin"
+                                    options={lookups.meanings ?? []}
+                                    value={originId}
+                                    disabled={originSaving}
+                                    placeholder="Chọn nhóm giải nghĩa gốc"
+                                    remotePath="meanings"
+                                    remoteKey="meanings"
+                                    onChange={setOriginId}
+                                />
+                                <div className="d-flex align-items-center gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary"
+                                        onClick={() => void saveOrigin()}
+                                        disabled={originSaving}
+                                    >
+                                        {originSaving ? 'Đang lưu…' : 'Lưu quan hệ gốc'}
+                                    </button>
+                                    {originStatus && (
+                                        <span className={`small ${originFailed ? 'text-danger' : 'text-success'}`}>
+                                            {originStatus}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {resource.key === 'examples' && selected != null && (
+                            <div className="border-top mt-3 pt-3">
+                                <h3 className="h6 mb-1">Các thực thể trong ví dụ</h3>
+                                <p className="small text-secondary mb-2">
+                                    Kéo thả để đổi thứ tự, bấm ✕ để bỏ khỏi câu, chọn thực thể để thêm vào cuối.
+                                    Khi lưu, vị trí được đánh lại từ 1 và thay thế dữ liệu cũ của ví dụ.
+                                </p>
+
+                                {wordsLoading ? (
+                                    <span className="small text-secondary">Đang tải…</span>
+                                ) : words.length === 0 ? (
+                                    <p className="small text-secondary mb-2">Ví dụ này chưa có thực thể nào.</p>
+                                ) : (
+                                    <ol className="example-words">
+                                        {words.map((word, index) => (
+                                            <li
+                                                key={`${word.entityId}-${index}`}
+                                                className={`example-words__item${
+                                                    dragIndex === index ? ' example-words__item--dragging' : ''
+                                                }`}
+                                                draggable
+                                                onDragStart={() => setDragIndex(index)}
+                                                onDragEnd={() => setDragIndex(null)}
+                                                onDragOver={event => event.preventDefault()}
+                                                onDrop={() => {
+                                                    if (dragIndex != null) {
+                                                        moveWord(dragIndex, index);
+                                                    }
+                                                    setDragIndex(null);
+                                                }}
+                                            >
+                                                <span className="example-words__handle" title="Kéo để đổi thứ tự">
+                                                    ⠿
+                                                </span>
+                                                <span className="example-words__order">{index + 1}.</span>
+                                                <span className="example-words__label" title={word.label}>
+                                                    {word.label}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-link text-danger p-0 ms-auto"
+                                                    title="Bỏ khỏi ví dụ"
+                                                    onClick={() => removeWord(index)}
+                                                >
+                                                    ✕
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+
+                                <div className="mt-2">
+                                    <FilterSelect
+                                        id="admin-example-word-add"
+                                        options={lookups.entities ?? []}
+                                        value={newWordEntity}
+                                        disabled={wordsSaving}
+                                        placeholder="Chọn thực thể để thêm"
+                                        remotePath="entities"
+                                        remoteKey="entities"
+                                        onChange={setNewWordEntity}
+                                    />
+                                </div>
+
+                                <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-secondary"
+                                        onClick={() => void addWord()}
+                                        disabled={!newWordEntity || wordsSaving}
+                                    >
+                                        + Thêm vào ví dụ
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary"
+                                        onClick={() => void saveWords()}
+                                        disabled={wordsSaving}
+                                    >
+                                        {wordsSaving ? 'Đang lưu…' : 'Lưu thứ tự thực thể'}
+                                    </button>
+                                    {wordsStatus && (
+                                        <span className={`small ${wordsFailed ? 'text-danger' : 'text-success'}`}>
+                                            {wordsStatus}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
                         )}
                     </div>
                 </div>

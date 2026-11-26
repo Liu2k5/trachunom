@@ -5,10 +5,13 @@ import DrawStructureTree from '@/components/DrawStructureTree';
 import { CJK_EXT_CHANGED, getCjkLevel } from '@/lib/cjkSupport';
 import type { CjkExtLevel } from '@/lib/cjkSupport';
 import { idsNodeToString, normalizeIdsComponents, parseIdsTree } from '@/lib/ids';
+import type { IdsSize } from '@/lib/ids';
 import {
+    applyShapeSizes,
     applyShapeSubstitutions,
     collectShapeSubIds,
     isDisplayable,
+    metricsSizeOf,
     shapeFromIds,
 } from '@/lib/shape';
 import type { ShapeNodeData } from '@/lib/shape';
@@ -28,7 +31,19 @@ const MAX_SUBSTITUTION_LOOKUPS = 12;
 /** Hình chữ đã dựng (chưa thay thế), dùng lại cho các chỗ hiển thị cùng một chữ. */
 const shapeCache = new Map<number, ShapeNodeData | null>();
 /** Chữ thay thế theo xâu IDS của cấu tạo con (null = không có chữ hiển thị được). */
-const substituteCache = new Map<string, string | null>();
+const substituteCache = new Map<string, SubstituteInfo>();
+
+/** Kết quả tra một xâu IDS: chữ hiển thị được và/hoặc kích thước đã biết. */
+type SubstituteInfo = {
+    character: string | null;
+    size?: IdsSize;
+};
+
+/** Kết quả tra cho toàn bộ các cấu tạo con của một chữ. */
+type SubstitutionInfo = {
+    characters: Map<string, string>;
+    sizes: Map<string, IdsSize>;
+};
 
 /** Khóa cache phụ thuộc cả mức CJK: đổi mức hiển thị thì phải chọn lại chữ thay thế. */
 function substituteCacheKey(ids: string, level?: CjkExtLevel): string {
@@ -47,53 +62,72 @@ function toShape(payload: ShapePayload | null): ShapeNodeData | null {
     return payload.tree ?? null;
 }
 
-/** Chữ có thật trong dữ liệu cho một cấu tạo con, nếu có và hiển thị được. */
-async function findSubstitute(ids: string, level?: CjkExtLevel): Promise<string | null> {
+/**
+ * Chữ có thật trong dữ liệu cho một cấu tạo con, kèm kích thước của chữ đó nếu
+ * bảng `structureMetrics` có đủ width và height.
+ */
+async function findSubstitute(ids: string, level?: CjkExtLevel): Promise<SubstituteInfo> {
     const cacheKey = substituteCacheKey(ids, level);
-    if (substituteCache.has(cacheKey)) {
-        return substituteCache.get(cacheKey) ?? null;
+    const cached = substituteCache.get(cacheKey);
+    if (cached) {
+        return cached;
     }
 
+    let info: SubstituteInfo = { character: null };
     try {
-        const response = await fetch(`/api/compositions?ids=${encodeURIComponent(ids)}&limit=3`);
-        if (!response.ok) {
-            substituteCache.set(cacheKey, null);
-            return null;
+        const response = await fetch(`/api/compositions?ids=${encodeURIComponent(ids)}&limit=8`);
+        if (response.ok) {
+            const matches = (await response.json()) as CompositionMatch[];
+            for (const match of matches ?? []) {
+                if (match == null || !match.character || match.exact !== true) {
+                    continue;
+                }
+                // Kích thước: lấy từ chữ khớp đúng xâu đã có trong bảng metrics
+                if (info.size == null) {
+                    info.size = metricsSizeOf(match.character);
+                }
+                // Chữ thay thế: phải hiển thị được ở mức CJK hiện tại
+                if (info.character == null && isDisplayable(match.character, level)) {
+                    info.character = match.character;
+                }
+            }
         }
-        const matches = (await response.json()) as CompositionMatch[];
-        const found = (matches ?? []).find(
-            match => match != null && match.exact && !!match.character && isDisplayable(match.character, level),
-        );
-        const value = found?.character ?? null;
-        substituteCache.set(cacheKey, value);
-        return value;
     } catch {
-        substituteCache.set(cacheKey, null);
-        return null;
+        info = { character: null };
     }
+
+    substituteCache.set(cacheKey, info);
+    return info;
 }
 
 /** Số tầng tách IDS tối đa khi tìm chữ thay thế. */
 const MAX_SUBSTITUTION_DEPTH = 4;
 
 /**
- * Tìm chữ thay thế cho một xâu IDS: ưu tiên chữ có thật khớp đúng xâu; nếu không
- * có thì tách các thành phần con thành từng xâu và đệ quy tìm tiếp, để những
- * cấu tạo con đã có chữ trong dữ liệu vẫn được thay bằng ký tự hiển thị được.
+ * Tra một xâu IDS: ghi lại chữ thay thế (nếu hiển thị được) và kích thước đã
+ * biết của cấu tạo đó. Nếu cả hai đều không có thì tách các thành phần con
+ * thành từng xâu và đệ quy tiếp.
  */
 async function resolveSubstitutes(
     ids: string,
     level: CjkExtLevel | undefined,
-    found: Map<string, string>,
+    characters: Map<string, string>,
+    sizes: Map<string, IdsSize>,
     depth = 0,
 ): Promise<void> {
     if (depth > MAX_SUBSTITUTION_DEPTH || !ids) {
         return;
     }
 
-    const substitute = await findSubstitute(ids, level);
-    if (substitute) {
-        found.set(ids, substitute);
+    const info = await findSubstitute(ids, level);
+    if (info.size) {
+        sizes.set(ids, info.size);
+    }
+    if (info.character) {
+        characters.set(ids, info.character);
+    }
+    // Đã có chữ hiển thị được và biết kích thước: không cần chia nhỏ thêm
+    if (info.character && info.size) {
         return;
     }
 
@@ -107,25 +141,26 @@ async function resolveSubstitutes(
             // Bộ lá là một ký tự đơn: font đã quyết định hiển thị được hay không
             continue;
         }
-        await resolveSubstitutes(idsNodeToString(child), level, found, depth + 1);
+        await resolveSubstitutes(idsNodeToString(child), level, characters, sizes, depth + 1);
     }
 }
 
-/** Tra chữ thay thế cho từng cấu tạo con (chỉ khi cấu tạo đó đã có chữ trong dữ liệu). */
+/** Tra chữ thay thế và kích thước cho từng cấu tạo con của một chữ. */
 async function loadSubstitutions(
     shape: ShapeNodeData,
     level?: CjkExtLevel,
-): Promise<Map<string, string> | undefined> {
+): Promise<SubstitutionInfo | undefined> {
     const ids = Array.from(new Set(collectShapeSubIds(shape))).slice(0, MAX_SUBSTITUTION_LOOKUPS);
     if (ids.length === 0) {
         return undefined;
     }
 
-    const found = new Map<string, string>();
+    const characters = new Map<string, string>();
+    const sizes = new Map<string, IdsSize>();
     for (const id of ids) {
-        await resolveSubstitutes(id, level, found);
+        await resolveSubstitutes(id, level, characters, sizes);
     }
-    return found.size > 0 ? found : undefined;
+    return characters.size > 0 || sizes.size > 0 ? { characters, sizes } : undefined;
 }
 
 /**
@@ -152,7 +187,7 @@ export default function GlyphShape({
         }
         return structureId != null ? shapeCache.get(structureId) : null;
     });
-    const [substitutions, setSubstitutions] = useState<Map<string, string> | undefined>(undefined);
+    const [substitutionInfo, setSubstitutionInfo] = useState<SubstitutionInfo | undefined>(undefined);
     // Mức CJK đọc ở client để không lệch khi thuỷ hoá (mặc định là mức cao nhất)
     const [level, setLevel] = useState<CjkExtLevel | undefined>(undefined);
 
@@ -201,7 +236,7 @@ export default function GlyphShape({
 
     useEffect(() => {
         if (!shape) {
-            setSubstitutions(undefined);
+            setSubstitutionInfo(undefined);
             return;
         }
         let cancelled = false;
@@ -210,12 +245,12 @@ export default function GlyphShape({
         loadSubstitutions(adjusted, level)
             .then(value => {
                 if (!cancelled) {
-                    setSubstitutions(value);
+                    setSubstitutionInfo(value);
                 }
             })
             .catch(() => {
                 if (!cancelled) {
-                    setSubstitutions(undefined);
+                    setSubstitutionInfo(undefined);
                 }
             });
         return () => {
@@ -231,9 +266,12 @@ export default function GlyphShape({
         return <span className="nom-shape__missing">—</span>;
     }
 
+    // Gán kích thước theo xâu IDS trước, rồi mới thay các cấu tạo con đã có chữ
+    const sizedShape = applyShapeSizes(adjustShapeTree(shape), substitutionInfo?.sizes);
+
     return (
         <DrawStructureTree
-            shape={applyShapeSubstitutions(adjustShapeTree(shape), substitutions)}
+            shape={applyShapeSubstitutions(sizedShape, substitutionInfo?.characters, substitutionInfo?.sizes)}
             sizeEm={sizeEm}
             level={level}
         />

@@ -29,6 +29,8 @@ export type AdminResource = {
     fields: AdminField[];
     /** Các cột hiển thị trong bảng. */
     columns: string[];
+    /** Khóa ghép: danh sách trường cùng tạo nên khóa chính (dùng cho bảng nối). */
+    idFields?: string[];
     searchPlaceholder?: string;
 };
 
@@ -63,6 +65,30 @@ export const ADMIN_RESOURCES: AdminResource[] = [
             { key: 'standardised', label: 'Đã chuẩn hoá', type: 'checkbox' },
         ],
         columns: ['id', 'hnomString', 'qnguString', 'explanationsString', 'structureString'],
+    },
+    {
+        key: 'entity-compositions',
+        label: 'Cấu tạo thực thể',
+        hint: 'Quan hệ cha – con giữa các thực thể (dùng cho từ ghép).',
+        idFields: ['parentEntityId', 'childEntityId', 'position'],
+        fields: [
+            { key: 'parentEntityId', label: 'Thực thể cha', type: 'select', optionsKey: 'entities' },
+            { key: 'childEntityId', label: 'Thực thể con', type: 'select', optionsKey: 'entities' },
+            { key: 'position', label: 'Vị trí', type: 'number' },
+        ],
+        columns: ['parentEntityId', 'childEntityId', 'position'],
+    },
+    {
+        key: 'entity-evolutions',
+        label: 'Diễn biến thực thể',
+        hint: 'Quan hệ biến đổi giữa hai thực thể kèm mô tả.',
+        idFields: ['fromEntityId', 'toEntityId', 'descriptionId'],
+        fields: [
+            { key: 'fromEntityId', label: 'Từ thực thể', type: 'select', optionsKey: 'entities' },
+            { key: 'toEntityId', label: 'Đến thực thể', type: 'select', optionsKey: 'entities' },
+            { key: 'descriptionId', label: 'Mô tả', type: 'select', optionsKey: 'evolutionDescriptions' },
+        ],
+        columns: ['fromEntityId', 'toEntityId', 'description'],
     },
     {
         key: 'structures',
@@ -116,6 +142,17 @@ export const ADMIN_RESOURCES: AdminResource[] = [
         columns: ['id', 'pronunciationString', 'characterWithPronunciationsString'],
     },
     {
+        key: 'pronunciation-evolutions',
+        label: 'Diễn biến âm đọc',
+        hint: 'Quan hệ biến đổi giữa hai cách đọc (quốc ngữ).',
+        idFields: ['fromPronunciationId', 'toPronunciationId'],
+        fields: [
+            { key: 'fromPronunciationId', label: 'Cách đọc gốc', type: 'select', optionsKey: 'pronunciations' },
+            { key: 'toPronunciationId', label: 'Cách đọc đích', type: 'select', optionsKey: 'pronunciations' },
+        ],
+        columns: ['fromPronunciationId', 'toPronunciationId', 'fromPronunciationString', 'toPronunciationString'],
+    },
+    {
         key: 'quoc-ngus',
         label: 'Quốc ngữ',
         fields: [
@@ -133,6 +170,17 @@ export const ADMIN_RESOURCES: AdminResource[] = [
             { key: 'originId', label: 'Ý nghĩa nguồn gốc', type: 'select', optionsKey: 'meanings' },
         ],
         columns: ['id', 'explanationsString'],
+    },
+    {
+        key: 'meaning-explanations',
+        label: 'Nhóm giải nghĩa',
+        hint: 'Gắn một giải nghĩa vào một ý nghĩa.',
+        idFields: ['meaningId', 'explanationId'],
+        fields: [
+            { key: 'meaningId', label: 'Ý nghĩa', type: 'select', optionsKey: 'meanings' },
+            { key: 'explanationId', label: 'Giải nghĩa', type: 'select', optionsKey: 'explanations' },
+        ],
+        columns: ['meaningId', 'explanationId'],
     },
     {
         key: 'explanations',
@@ -181,3 +229,52 @@ export type AdminRow = Record<string, unknown>;
 export type AdminOption = { id: string; label: string };
 
 export type AdminLookups = Record<string, AdminOption[]>;
+
+/**
+ * Các ô chọn có thể lọc từ xa: khi gõ, danh sách được lấy lại từ API quản lý
+ * tương ứng (các bảng dài như thực thể, quốc ngữ, ý nghĩa…).
+ */
+export const LOOKUP_PATHS: Record<string, string> = {
+    entities: 'entities',
+    structures: 'structures',
+    quocNgus: 'quoc-ngus',
+    pronunciations: 'pronunciations',
+    meanings: 'meanings',
+    explanations: 'explanations',
+    examples: 'examples',
+};
+
+/** Chuyển một dòng dữ liệu thành lựa chọn hiển thị cho ô chọn tương ứng. */
+export function optionFromRow(optionsKey: string, row: AdminRow): AdminOption | null {
+    const id = row.id;
+    if (id == null) {
+        return null;
+    }
+    const text = (value: unknown) => (value == null ? '' : String(value));
+    switch (optionsKey) {
+        case 'entities':
+            return { id: String(id), label: `${id} · ${text(row.hnomString)} ${text(row.qnguString)}`.trim() };
+        case 'structures':
+            return { id: String(id), label: `${id} · ${text(row.characterString)} ${text(row.characterWithPronunciationsString)}`.trim() };
+        case 'pronunciations':
+            return { id: String(id), label: `${id} · ${text(row.pronunciationString)}`.trim() };
+        case 'meanings':
+            return { id: String(id), label: `${id} · ${text(row.explanationsString)}`.trim() };
+        case 'quocNgus':
+            return { id: String(id), label: text(row.description) || String(id) };
+        case 'explanations':
+            return { id: String(id), label: text(row.description) || String(id) };
+        case 'examples':
+            return { id: String(id), label: `${id} · ${text(row.hnomString)} ${text(row.qnguString)}`.trim() };
+        case 'radicals':
+            return { id: String(id), label: `${text(row.string)} (${id})`.trim() };
+        case 'languages':
+            return { id: String(id), label: text(row.abbreviation) || String(id) };
+        case 'styles':
+            return { id: String(id), label: text(row.description) || String(id) };
+        case 'sources':
+            return { id: String(id), label: text(row.nameQngu) || String(id) };
+        default:
+            return null;
+    }
+}

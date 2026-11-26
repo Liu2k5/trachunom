@@ -1,12 +1,17 @@
 package com.liu.trachunom.endpoint.api;
 
 import com.liu.trachunom.dto.CharacterDto;
+import com.liu.trachunom.dto.EntityCompositionDto;
 import com.liu.trachunom.dto.EntityDto;
+import com.liu.trachunom.dto.EntityEvolutionDto;
 import com.liu.trachunom.dto.ExampleDto;
+import com.liu.trachunom.dto.ExampleWordDto;
 import com.liu.trachunom.dto.ExplanationDto;
 import com.liu.trachunom.dto.LanguageDto;
 import com.liu.trachunom.dto.MeaningDto;
+import com.liu.trachunom.dto.MeaningExplanationDto;
 import com.liu.trachunom.dto.PronunciationDto;
+import com.liu.trachunom.dto.PronunciationEvolutionDto;
 import com.liu.trachunom.dto.QuocNguDto;
 import com.liu.trachunom.dto.RadicalDto;
 import com.liu.trachunom.dto.SourceDto;
@@ -14,12 +19,22 @@ import com.liu.trachunom.dto.StructureDto;
 import com.liu.trachunom.dto.StyleDto;
 import com.liu.trachunom.entity.character.CharacterX;
 import com.liu.trachunom.entity.character.Radical;
+import com.liu.trachunom.entity.entity.EntityComposition;
+import com.liu.trachunom.entity.entity.EntityCompositionId;
+import com.liu.trachunom.entity.entity.EntityEvolution;
+import com.liu.trachunom.entity.entity.EntityEvolutionId;
 import com.liu.trachunom.entity.entity.EntityX;
 import com.liu.trachunom.entity.evidence.Source;
 import com.liu.trachunom.entity.example.Example;
+import com.liu.trachunom.entity.example.ExampleWord;
+import com.liu.trachunom.entity.example.ExampleWordId;
 import com.liu.trachunom.entity.meaning.Explanation;
 import com.liu.trachunom.entity.meaning.Meaning;
+import com.liu.trachunom.entity.meaning.MeaningExplanation;
+import com.liu.trachunom.entity.meaning.MeaningExplanationId;
 import com.liu.trachunom.entity.pronunciation.Pronunciation;
+import com.liu.trachunom.entity.pronunciation.PronunciationEvolution;
+import com.liu.trachunom.entity.pronunciation.PronunciationEvolutionId;
 import com.liu.trachunom.entity.pronunciation.QuocNgu;
 import com.liu.trachunom.entity.structure.Structure;
 import com.liu.trachunom.entity.structure.StructureType;
@@ -27,13 +42,19 @@ import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.repository.CharacterRepository;
 import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.character.RadicalService;
+import com.liu.trachunom.service.entity.EntityCompositionService;
+import com.liu.trachunom.service.entity.EntityEvolutionService;
 import com.liu.trachunom.service.entity.EntityService;
+import com.liu.trachunom.service.entity.EvolutionDescriptionService;
 import com.liu.trachunom.service.entity.LanguageService;
 import com.liu.trachunom.service.evidence.SourceService;
 import com.liu.trachunom.service.evidence.StyleService;
 import com.liu.trachunom.service.example.ExampleService;
+import com.liu.trachunom.service.example.ExampleWordService;
 import com.liu.trachunom.service.meaning.ExplanationService;
+import com.liu.trachunom.service.meaning.MeaningExplanationService;
 import com.liu.trachunom.service.meaning.MeaningService;
+import com.liu.trachunom.service.pronunciation.PronunciationEvolutionService;
 import com.liu.trachunom.service.pronunciation.PronunciationService;
 import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureService;
@@ -54,6 +75,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,13 +105,19 @@ public class AdminApi {
     private final CharacterRepository characterRepository;
     private final RadicalService radicalService;
     private final EntityService entityService;
+    private final EntityCompositionService entityCompositionService;
+    private final EntityEvolutionService entityEvolutionService;
+    private final EvolutionDescriptionService evolutionDescriptionService;
     private final LanguageService languageService;
     private final StyleService styleService;
     private final SourceService sourceService;
     private final ExampleService exampleService;
+    private final ExampleWordService exampleWordService;
     private final ExplanationService explanationService;
     private final MeaningService meaningService;
+    private final MeaningExplanationService meaningExplanationService;
     private final PronunciationService pronunciationService;
+    private final PronunciationEvolutionService pronunciationEvolutionService;
     private final QuocNguService quocNguService;
     private final StructureService structureService;
     private final StructureTypeService structureTypeService;
@@ -138,6 +166,27 @@ public class AdminApi {
                 .toList());
         result.put("explanations", limited(explanationService.findAll()).stream()
                 .map(explanation -> new Option(String.valueOf(explanation.getId()), explanation.getDescription()))
+                .toList());
+        result.put("entities", limited(entityService.findAll()).stream()
+                .map(entity -> {
+                    EntityDto dto = entityMapper.toEntityDto(entity);
+                    return new Option(String.valueOf(entity.getId()),
+                            entity.getId() + " · " + safe(dto == null ? null : dto.getHnomString())
+                                    + " " + safe(dto == null ? null : dto.getQnguString()));
+                })
+                .toList());
+        result.put("evolutionDescriptions", evolutionDescriptionService.findAll().stream()
+                .filter(Objects::nonNull)
+                .map(description -> new Option(String.valueOf(description.getId()), description.getDescription()))
+                .toList());
+        result.put("examples", limited(exampleService.findAll()).stream()
+                .map(example -> {
+                    ExampleDto dto = entityMapper.toExampleDto(example);
+                    String label = example.getId() + " · "
+                            + safe(dto == null ? null : dto.getHnomString())
+                            + " " + safe(dto == null ? null : dto.getQnguString());
+                    return new Option(String.valueOf(example.getId()), label.trim());
+                })
                 .toList());
         return result;
     }
@@ -418,9 +467,22 @@ public class AdminApi {
     @GetMapping("/quoc-ngus")
     public List<QuocNguDto> quocNgus(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
-        return quocNguService.findAll().stream()
+        Long idQuery = parseLong(q);
+        List<QuocNgu> rows = new ArrayList<>();
+        if (idQuery != null) {
+            QuocNgu byId = quocNguService.findById(idQuery);
+            if (byId != null) {
+                rows.add(byId);
+            }
+        }
+        if (rows.isEmpty()) {
+            rows.addAll(quocNguService.findAll());
+        }
+        return rows.stream()
                 .filter(Objects::nonNull)
-                .filter(quocNgu -> needle.isEmpty() || matches(quocNgu.getDescription(), needle))
+                .filter(quocNgu -> needle.isEmpty()
+                        || matches(quocNgu.getDescription(), needle)
+                        || String.valueOf(quocNgu.getId()).equals(needle))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toQuocNguDto)
                 .toList();
@@ -453,9 +515,22 @@ public class AdminApi {
     @GetMapping("/pronunciations")
     public List<PronunciationDto> pronunciations(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
-        return pronunciationService.findAll().stream()
+        Long idQuery = parseLong(q);
+        List<Pronunciation> rows = new ArrayList<>();
+        if (idQuery != null) {
+            Pronunciation byId = pronunciationService.findById(idQuery);
+            if (byId != null) {
+                rows.add(byId);
+            }
+        }
+        if (rows.isEmpty()) {
+            rows.addAll(pronunciationService.findAll());
+        }
+        return rows.stream()
                 .filter(Objects::nonNull)
-                .filter(pronunciation -> needle.isEmpty() || matches(pronunciation.getString(), needle))
+                .filter(pronunciation -> needle.isEmpty()
+                        || matches(pronunciation.getString(), needle)
+                        || String.valueOf(pronunciation.getId()).equals(needle))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toPronunciationDto)
                 .toList();
@@ -488,9 +563,22 @@ public class AdminApi {
     @GetMapping("/explanations")
     public List<ExplanationDto> explanations(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
-        return explanationService.findAll().stream()
+        Long idQuery = parseLong(q);
+        List<Explanation> rows = new ArrayList<>();
+        if (idQuery != null) {
+            Explanation byId = explanationService.findById(idQuery);
+            if (byId != null) {
+                rows.add(byId);
+            }
+        }
+        if (rows.isEmpty()) {
+            rows.addAll(explanationService.findAll());
+        }
+        return rows.stream()
                 .filter(Objects::nonNull)
-                .filter(explanation -> needle.isEmpty() || matches(explanation.getDescription(), needle))
+                .filter(explanation -> needle.isEmpty()
+                        || matches(explanation.getDescription(), needle)
+                        || String.valueOf(explanation.getId()).equals(needle))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toExplanationDto)
                 .toList();
@@ -523,9 +611,22 @@ public class AdminApi {
     @GetMapping("/meanings")
     public List<MeaningDto> meanings(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
-        return meaningService.findAll().stream()
+        Long idQuery = parseLong(q);
+        List<Meaning> rows = new ArrayList<>();
+        if (idQuery != null) {
+            Meaning byId = meaningService.findById(idQuery);
+            if (byId != null) {
+                rows.add(byId);
+            }
+        }
+        if (rows.isEmpty()) {
+            rows.addAll(meaningService.findAll());
+        }
+        return rows.stream()
                 .filter(Objects::nonNull)
-                .filter(meaning -> needle.isEmpty() || matches(meaning.getExplanationsString(), needle))
+                .filter(meaning -> needle.isEmpty()
+                        || matches(meaning.getExplanationsString(), needle)
+                        || String.valueOf(meaning.getId()).equals(needle))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toMeaningDto)
                 .toList();
@@ -553,18 +654,64 @@ public class AdminApi {
         meaningService.deleteById(id);
     }
 
+    /**
+     * Đặt (hoặc bỏ) nhóm giải nghĩa nguồn gốc cho một ý nghĩa. Chỉ đổi đúng cột
+     * {@code origin_id} nên không ảnh hưởng danh sách giải nghĩa của nhóm.
+     */
+    @PutMapping("/meanings/{id}/origin")
+    public MeaningDto updateMeaningOrigin(@PathVariable("id") Long id,
+                                           @RequestBody MeaningOriginRequest request) {
+        Meaning meaning = meaningService.findById(id);
+        if (meaning == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ý nghĩa " + id);
+        }
+
+        Long originId = request == null ? null : request.originId();
+        if (originId == null) {
+            meaning.setOrigin(null);
+        } else {
+            if (originId.equals(id)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Không thể đặt chính nhóm này làm nguồn gốc");
+            }
+            // Chặn vòng lặp: đi ngược chuỗi nguồn gốc không được gặp lại chính nó
+            Meaning cursor = meaningService.findById(originId);
+            int guard = 0;
+            while (cursor != null && guard++ < 100) {
+                if (id.equals(cursor.getId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Quan hệ gốc tạo thành vòng lặp");
+                }
+                cursor = cursor.getOrigin();
+            }
+            meaning.setOrigin(meaningService.findById(originId));
+        }
+
+        meaningService.save(meaning);
+        return entityMapper.toMeaningDto(meaningService.findById(id));
+    }
+
     // ------------------------------------------------------------------ thực thể
 
     @GetMapping("/entities")
     public List<EntityDto> entities(@RequestParam(name = "q", defaultValue = "") String q) {
         String query = q == null ? "" : q.trim();
-        List<EntityX> rows = query.isEmpty()
-                ? entityService.findAll()
-                : entityService.findByQuery(query);
+        Long idQuery = parseLong(query);
+        List<EntityX> rows;
+        if (query.isEmpty()) {
+            rows = entityService.findAll();
+        } else if (idQuery != null) {
+            // Gõ đúng số: tra theo khóa để ô chọn hiện được nhãn của giá trị đang lưu
+            EntityX byId = entityService.findById(idQuery);
+            rows = byId == null ? List.of() : List.of(byId);
+        } else {
+            rows = entityService.findByQuery(query);
+        }
         return rows.stream()
                 .filter(Objects::nonNull)
                 .limit(MAX_ROWS)
                 .map(entityMapper::toEntityDto)
+                .filter(Objects::nonNull)
                 .toList();
     }
 
@@ -652,6 +799,398 @@ public class AdminApi {
         exampleService.deleteById(id);
     }
 
+    // ------------------------------------------------------------------ từ trong ví dụ
+
+    /**
+     * Thay toàn bộ danh sách thực thể của một ví dụ: xoá các quan hệ cũ rồi lưu
+     * lại theo đúng thứ tự gửi lên, vị trí đánh từ 1.
+     */
+    @PutMapping("/examples/{id}/words")
+    public List<ExampleWordDto> replaceExampleWords(@PathVariable("id") Long id,
+                                                    @RequestBody ExampleWordsRequest request) {
+        Example example = exampleService.findById(id);
+        if (example == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ví dụ " + id);
+        }
+
+        // Xoá hết quan hệ cũ của ví dụ này
+        for (ExampleWord old : exampleWordService.findByExampleId(id)) {
+            if (old != null && old.getExampleWordId() != null) {
+                exampleWordService.deleteById(old.getExampleWordId());
+            }
+        }
+
+        List<Long> entityIds = request == null || request.entityIds() == null
+                ? List.of()
+                : request.entityIds();
+        long position = 1;
+        List<ExampleWordDto> result = new ArrayList<>();
+        for (Long entityId : entityIds) {
+            // Cho phép một thực thể xuất hiện nhiều lần trong câu (mỗi lần một vị trí)
+            if (entityId == null) {
+                continue;
+            }
+            EntityX entity = entityService.findById(entityId);
+            if (entity == null) {
+                continue;
+            }
+            ExampleWord word = ExampleWord.builder()
+                    .exampleWordId(ExampleWordId.builder()
+                            .exampleId(id)
+                            .entityId(entityId)
+                            .position(position++)
+                            .build())
+                    .example(example)
+                    .entity(entity)
+                    .build();
+            exampleWordService.save(word);
+            ExampleWordDto dto = entityMapper.toExampleWordDto(word);
+            if (dto != null) {
+                result.add(dto);
+            }
+        }
+        return result;
+    }
+
+    /** Dữ liệu gửi lên khi thay danh sách thực thể của một ví dụ. */
+    public record ExampleWordsRequest(List<Long> entityIds) {
+    }
+
+    /**
+     * Các thực thể xếp thành một câu ví dụ. Vị trí tăng dần từ 1; khi tạo mới mà
+     * không nhập vị trí thì bản ghi được thêm vào cuối câu.
+     */
+    @GetMapping("/example-words")
+    public List<ExampleWordDto> exampleWords(@RequestParam(name = "q", defaultValue = "") String q) {
+        String needle = normalize(q);
+        return exampleWordService.findAll().stream()
+                .filter(Objects::nonNull)
+                .filter(item -> item.getExampleWordId() != null)
+                .filter(item -> needle.isEmpty()
+                        || String.valueOf(item.getExampleWordId().getExampleId()).equals(needle)
+                        || String.valueOf(item.getExampleWordId().getEntityId()).equals(needle)
+                        || String.valueOf(item.getExampleWordId().getPosition()).equals(needle))
+                .sorted(Comparator
+                        .comparing((ExampleWord item) -> item.getExampleWordId().getExampleId(),
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(item -> item.getExampleWordId().getPosition(),
+                                Comparator.nullsLast(Comparator.naturalOrder())))
+                .limit(MAX_ROWS)
+                .map(entityMapper::toExampleWordDto)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @PostMapping("/example-words")
+    public ExampleWordDto createExampleWord(@RequestBody ExampleWordDto dto) {
+        return saveExampleWord(dto);
+    }
+
+    @PutMapping("/example-words/{exampleId}/{entityId}/{position}")
+    public ExampleWordDto updateExampleWord(@PathVariable("exampleId") Long exampleId,
+                                            @PathVariable("entityId") Long entityId,
+                                            @PathVariable("position") Long position,
+                                            @RequestBody ExampleWordDto dto) {
+        boolean changed = !Objects.equals(exampleId, dto.getExampleId())
+                || !Objects.equals(entityId, dto.getEntityId())
+                || !Objects.equals(position, dto.getPosition() == null ? null : dto.getPosition().longValue());
+        if (changed) {
+            deleteExampleWord(exampleId, entityId, position);
+        }
+        return saveExampleWord(dto);
+    }
+
+    @DeleteMapping("/example-words/{exampleId}/{entityId}/{position}")
+    public void deleteExampleWord(@PathVariable("exampleId") Long exampleId,
+                                  @PathVariable("entityId") Long entityId,
+                                  @PathVariable("position") Long position) {
+        exampleWordService.deleteById(ExampleWordId.builder()
+                .exampleId(exampleId)
+                .entityId(entityId)
+                .position(position)
+                .build());
+    }
+
+    private ExampleWordDto saveExampleWord(ExampleWordDto dto) {
+        if (dto == null || dto.getExampleId() == null || dto.getEntityId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu ví dụ hoặc thực thể");
+        }
+        if (dto.getPosition() == null || dto.getPosition() <= 0) {
+            dto.setPosition((int) nextExampleWordPosition(dto.getExampleId()));
+        }
+
+        ExampleWord saved = exampleWordService.save(entityMapper.toExampleWord(dto));
+        if (saved != null && saved.getExampleWordId() != null) {
+            ExampleWord reloaded = exampleWordService.findById(saved.getExampleWordId()).orElse(saved);
+            ExampleWordDto result = entityMapper.toExampleWordDto(reloaded);
+            if (result != null) {
+                return result;
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Không đọc lại được từ của ví dụ vừa lưu");
+    }
+
+    /** Vị trí kế tiếp trong một ví dụ: lớn nhất hiện có + 1, bắt đầu từ 1. */
+    private long nextExampleWordPosition(Long exampleId) {
+        return exampleWordService.findByExampleId(exampleId).stream()
+                .filter(Objects::nonNull)
+                .filter(item -> item.getExampleWordId() != null
+                        && item.getExampleWordId().getPosition() != null)
+                .mapToLong(item -> item.getExampleWordId().getPosition())
+                .max()
+                .orElse(0L) + 1;
+    }
+
+    // ------------------------------------------------------------------ cấu tạo thực thể
+
+    /** Quan hệ cha – con giữa các thực thể (từ ghép). */
+    @GetMapping("/entity-compositions")
+    public List<EntityCompositionDto> entityCompositions(@RequestParam(name = "q", defaultValue = "") String q) {
+        String needle = normalize(q);
+        return entityCompositionService.findAll().stream()
+                .filter(Objects::nonNull)
+                .filter(composition -> composition.getId() != null)
+                .filter(composition -> needle.isEmpty()
+                        || String.valueOf(composition.getId().getParentEntityId()).equals(needle)
+                        || String.valueOf(composition.getId().getChildEntityId()).equals(needle)
+                        || String.valueOf(composition.getId().getPosition()).equals(needle))
+                .limit(MAX_ROWS)
+                .map(entityMapper::toEntityCompositionDto)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @PostMapping("/entity-compositions")
+    public EntityCompositionDto createEntityComposition(@RequestBody EntityCompositionDto dto) {
+        return saveEntityComposition(dto);
+    }
+
+    @PutMapping("/entity-compositions/{parentEntityId}/{childEntityId}/{position}")
+    public EntityCompositionDto updateEntityComposition(@PathVariable("parentEntityId") Long parentEntityId,
+                                                        @PathVariable("childEntityId") Long childEntityId,
+                                                        @PathVariable("position") Long position,
+                                                        @RequestBody EntityCompositionDto dto) {
+        deleteOldEntityComposition(parentEntityId, childEntityId, position, dto);
+        return saveEntityComposition(dto);
+    }
+
+    @DeleteMapping("/entity-compositions/{parentEntityId}/{childEntityId}/{position}")
+    public void deleteEntityComposition(@PathVariable("parentEntityId") Long parentEntityId,
+                                        @PathVariable("childEntityId") Long childEntityId,
+                                        @PathVariable("position") Long position) {
+        entityCompositionService.deleteById(EntityCompositionId.builder()
+                .parentEntityId(parentEntityId)
+                .childEntityId(childEntityId)
+                .position(position)
+                .build());
+    }
+
+    private void deleteOldEntityComposition(Long parentEntityId, Long childEntityId, Long position,
+                                            EntityCompositionDto dto) {
+        boolean changed = !Objects.equals(parentEntityId, dto.getParentEntityId())
+                || !Objects.equals(childEntityId, dto.getChildEntityId())
+                || !Objects.equals(position, dto.getPosition() == null ? null : dto.getPosition().longValue());
+        if (changed) {
+            entityCompositionService.deleteById(EntityCompositionId.builder()
+                    .parentEntityId(parentEntityId)
+                    .childEntityId(childEntityId)
+                    .position(position)
+                    .build());
+        }
+    }
+
+    private EntityCompositionDto saveEntityComposition(EntityCompositionDto dto) {
+        EntityComposition composition = entityMapper.toEntityComposition(dto);
+        if (composition == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu dữ liệu cấu tạo thực thể");
+        }
+        entityCompositionService.save(composition);
+        if (dto.getParentEntityId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu thực thể cha");
+        }
+        EntityComposition saved = entityCompositionService.findByParentEntityId(dto.getParentEntityId()).stream()
+                .filter(item -> item != null && item.getId() != null)
+                .filter(item -> Objects.equals(item.getId().getChildEntityId(), dto.getChildEntityId()))
+                .filter(item -> Objects.equals(item.getId().getPosition(),
+                        dto.getPosition() == null ? null : dto.getPosition().longValue()))
+                .findFirst()
+                .orElse(null);
+        if (saved == null) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Không đọc lại được cấu tạo thực thể vừa lưu");
+        }
+        return entityMapper.toEntityCompositionDto(saved);
+    }
+
+    // ------------------------------------------------------------------ diễn biến thực thể
+
+    /** Quan hệ biến đổi giữa hai thực thể. */
+    @GetMapping("/entity-evolutions")
+    public List<EntityEvolutionDto> entityEvolutions(@RequestParam(name = "q", defaultValue = "") String q) {
+        String needle = normalize(q);
+        return entityEvolutionService.findAll().stream()
+                .filter(Objects::nonNull)
+                .filter(evolution -> evolution.getId() != null)
+                .filter(evolution -> needle.isEmpty()
+                        || String.valueOf(evolution.getId().getFromEntityId()).equals(needle)
+                        || String.valueOf(evolution.getId().getToEntityId()).equals(needle))
+                .limit(MAX_ROWS)
+                .map(entityMapper::toEntityEvolutionDto)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @PostMapping("/entity-evolutions")
+    public EntityEvolutionDto createEntityEvolution(@RequestBody EntityEvolutionDto dto) {
+        return saveEntityEvolution(dto);
+    }
+
+    @PutMapping("/entity-evolutions/{fromEntityId}/{toEntityId}/{descriptionId}")
+    public EntityEvolutionDto updateEntityEvolution(@PathVariable("fromEntityId") Long fromEntityId,
+                                                    @PathVariable("toEntityId") Long toEntityId,
+                                                    @PathVariable("descriptionId") Long descriptionId,
+                                                    @RequestBody EntityEvolutionDto dto) {
+        boolean changed = !Objects.equals(fromEntityId, dto.getFromEntityId())
+                || !Objects.equals(toEntityId, dto.getToEntityId())
+                || !Objects.equals(descriptionId, dto.getDescriptionId());
+        if (changed) {
+            deleteEntityEvolution(fromEntityId, toEntityId, descriptionId);
+        }
+        return saveEntityEvolution(dto);
+    }
+
+    @DeleteMapping("/entity-evolutions/{fromEntityId}/{toEntityId}/{descriptionId}")
+    public void deleteEntityEvolution(@PathVariable("fromEntityId") Long fromEntityId,
+                                      @PathVariable("toEntityId") Long toEntityId,
+                                      @PathVariable("descriptionId") Long descriptionId) {
+        entityEvolutionService.deleteById(EntityEvolutionId.builder()
+                .fromEntityId(fromEntityId)
+                .toEntityId(toEntityId)
+                .descriptionId(descriptionId)
+                .build());
+    }
+
+    private EntityEvolutionDto saveEntityEvolution(EntityEvolutionDto dto) {
+        EntityEvolution evolution = entityMapper.toEntityEvolution(dto);
+        if (evolution == null || evolution.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu dữ liệu diễn biến");
+        }
+        EntityEvolution saved = entityEvolutionService.save(evolution);
+        return entityMapper.toEntityEvolutionDto(saved != null ? saved : evolution);
+    }
+
+    // ------------------------------------------------------------------ diễn biến âm đọc
+
+    /** Quan hệ biến đổi giữa hai cách đọc (quốc ngữ). */
+    @GetMapping("/pronunciation-evolutions")
+    public List<PronunciationEvolutionDto> pronunciationEvolutions(
+            @RequestParam(name = "q", defaultValue = "") String q) {
+        String needle = normalize(q);
+        return pronunciationEvolutionService.findAll().stream()
+                .filter(Objects::nonNull)
+                .filter(evolution -> evolution.getId() != null)
+                .filter(evolution -> needle.isEmpty()
+                        || String.valueOf(evolution.getId().getFromPronunciationId()).equals(needle)
+                        || String.valueOf(evolution.getId().getToPronunciationId()).equals(needle))
+                .limit(MAX_ROWS)
+                .map(entityMapper::toPronunciationEvolutionDto)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @PostMapping("/pronunciation-evolutions")
+    public PronunciationEvolutionDto createPronunciationEvolution(@RequestBody PronunciationEvolutionDto dto) {
+        return savePronunciationEvolution(dto);
+    }
+
+    @PutMapping("/pronunciation-evolutions/{fromPronunciationId}/{toPronunciationId}")
+    public PronunciationEvolutionDto updatePronunciationEvolution(
+            @PathVariable("fromPronunciationId") Long fromPronunciationId,
+            @PathVariable("toPronunciationId") Long toPronunciationId,
+            @RequestBody PronunciationEvolutionDto dto) {
+        boolean changed = !Objects.equals(fromPronunciationId, dto.getFromPronunciationId())
+                || !Objects.equals(toPronunciationId, dto.getToPronunciationId());
+        if (changed) {
+            deletePronunciationEvolution(fromPronunciationId, toPronunciationId);
+        }
+        return savePronunciationEvolution(dto);
+    }
+
+    @DeleteMapping("/pronunciation-evolutions/{fromPronunciationId}/{toPronunciationId}")
+    public void deletePronunciationEvolution(@PathVariable("fromPronunciationId") Long fromPronunciationId,
+                                             @PathVariable("toPronunciationId") Long toPronunciationId) {
+        pronunciationEvolutionService.deleteById(PronunciationEvolutionId.builder()
+                .fromPronunciationId(fromPronunciationId)
+                .toPronunciationId(toPronunciationId)
+                .build());
+    }
+
+    private PronunciationEvolutionDto savePronunciationEvolution(PronunciationEvolutionDto dto) {
+        PronunciationEvolution evolution = entityMapper.toPronunciationEvolution(dto);
+        if (evolution == null || evolution.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu dữ liệu diễn biến âm đọc");
+        }
+        pronunciationEvolutionService.save(evolution);
+        PronunciationEvolution saved = pronunciationEvolutionService.findById(evolution.getId());
+        return entityMapper.toPronunciationEvolutionDto(saved != null ? saved : evolution);
+    }
+
+    // ------------------------------------------------------------------ nhóm giải nghĩa
+
+    /** Quan hệ giữa một ý nghĩa và các giải nghĩa của nó. */
+    @GetMapping("/meaning-explanations")
+    public List<MeaningExplanationDto> meaningExplanations(
+            @RequestParam(name = "q", defaultValue = "") String q) {
+        String needle = normalize(q);
+        return meaningExplanationService.findAll().stream()
+                .filter(Objects::nonNull)
+                .filter(item -> item.getId() != null)
+                .filter(item -> needle.isEmpty()
+                        || String.valueOf(item.getId().getMeaningId()).equals(needle)
+                        || String.valueOf(item.getId().getExplanationId()).equals(needle))
+                .limit(MAX_ROWS)
+                .map(entityMapper::toMeaningExplanationDto)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @PostMapping("/meaning-explanations")
+    public MeaningExplanationDto createMeaningExplanation(@RequestBody MeaningExplanationDto dto) {
+        return saveMeaningExplanation(dto);
+    }
+
+    @PutMapping("/meaning-explanations/{meaningId}/{explanationId}")
+    public MeaningExplanationDto updateMeaningExplanation(@PathVariable("meaningId") Long meaningId,
+                                                          @PathVariable("explanationId") Long explanationId,
+                                                          @RequestBody MeaningExplanationDto dto) {
+        boolean changed = !Objects.equals(meaningId, dto.getMeaningId())
+                || !Objects.equals(explanationId, dto.getExplanationId());
+        if (changed) {
+            deleteMeaningExplanation(meaningId, explanationId);
+        }
+        return saveMeaningExplanation(dto);
+    }
+
+    @DeleteMapping("/meaning-explanations/{meaningId}/{explanationId}")
+    public void deleteMeaningExplanation(@PathVariable("meaningId") Long meaningId,
+                                         @PathVariable("explanationId") Long explanationId) {
+        meaningExplanationService.deleteById(MeaningExplanationId.builder()
+                .meaningId(meaningId)
+                .explanationId(explanationId)
+                .build());
+    }
+
+    private MeaningExplanationDto saveMeaningExplanation(MeaningExplanationDto dto) {
+        MeaningExplanation item = entityMapper.toMeaningExplanation(dto);
+        if (item == null || item.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu dữ liệu nhóm giải nghĩa");
+        }
+        meaningExplanationService.save(item);
+        MeaningExplanation saved = meaningExplanationService.findById(item.getId());
+        return entityMapper.toMeaningExplanationDto(saved != null ? saved : item);
+    }
+
     // ------------------------------------------------------------------ tiện ích
 
     /** Một lựa chọn trong ô chọn của biểu mẫu. */
@@ -666,6 +1205,10 @@ public class AdminApi {
             Integer additionalStrokeNumber,
             Integer totalStrokeNumber,
             String radicalId) {
+    }
+
+    /** Dữ liệu gửi lên khi đặt nhóm giải nghĩa nguồn gốc. */
+    public record MeaningOriginRequest(Long originId) {
     }
 
     private <T> List<T> limited(List<T> source) {
@@ -685,6 +1228,19 @@ public class AdminApi {
 
     private static String safe(String value) {
         return value == null ? "" : value;
+    }
+
+    /** Đọc "12345" thành số nguyên dương (dùng khi ô chọn cần tra theo khóa). */
+    private static Long parseLong(String query) {
+        String value = query == null ? "" : query.trim();
+        if (value.isEmpty() || !value.chars().allMatch(Character::isDigit)) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     /** Đọc "𡗶", "12345" hoặc "U+3126" thành mã Unicode. */
