@@ -16,6 +16,7 @@ import com.liu.trachunom.dto.QuocNguDto;
 import com.liu.trachunom.dto.RadicalDto;
 import com.liu.trachunom.dto.SourceDto;
 import com.liu.trachunom.dto.StructureDto;
+import com.liu.trachunom.dto.StructureComponentDto;
 import com.liu.trachunom.dto.StyleDto;
 import com.liu.trachunom.entity.character.CharacterX;
 import com.liu.trachunom.entity.character.Radical;
@@ -37,6 +38,9 @@ import com.liu.trachunom.entity.pronunciation.PronunciationEvolution;
 import com.liu.trachunom.entity.pronunciation.PronunciationEvolutionId;
 import com.liu.trachunom.entity.pronunciation.QuocNgu;
 import com.liu.trachunom.entity.structure.Structure;
+import com.liu.trachunom.entity.structure.StructureClassification;
+import com.liu.trachunom.entity.structure.StructureComponent;
+import com.liu.trachunom.entity.structure.StructureComponentId;
 import com.liu.trachunom.entity.structure.StructureType;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.repository.CharacterRepository;
@@ -58,6 +62,8 @@ import com.liu.trachunom.service.pronunciation.PronunciationEvolutionService;
 import com.liu.trachunom.service.pronunciation.PronunciationService;
 import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureService;
+import com.liu.trachunom.service.structure.StructureClassificationService;
+import com.liu.trachunom.service.structure.StructureComponentService;
 import com.liu.trachunom.service.structure.StructureTypeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -120,6 +126,8 @@ public class AdminApi {
     private final PronunciationEvolutionService pronunciationEvolutionService;
     private final QuocNguService quocNguService;
     private final StructureService structureService;
+    private final StructureComponentService structureComponentService;
+    private final StructureClassificationService structureClassificationService;
     private final StructureTypeService structureTypeService;
     private final EntityMapper entityMapper;
 
@@ -148,6 +156,11 @@ public class AdminApi {
         result.put("structureTypes", structureTypeService.findAll().stream()
                 .filter(Objects::nonNull)
                 .map(type -> new Option(String.valueOf(type.getId()), type.getDescription()))
+                .toList());
+        result.put("structureClassifications", structureClassificationService.findAll().stream()
+                .filter(Objects::nonNull)
+                .map(classification -> new Option(String.valueOf(classification.getId()),
+                        classification.getDescription()))
                 .toList());
         result.put("structures", limited(structureService.findAll()).stream()
                 .map(structure -> new Option(String.valueOf(structure.getId()),
@@ -227,73 +240,8 @@ public class AdminApi {
         radicalService.deleteById(id);
     }
 
-    // ------------------------------------------------------------------ ngôn ngữ
-
-    @GetMapping("/languages")
-    public List<LanguageDto> languages(@RequestParam(name = "q", defaultValue = "") String q) {
-        String needle = normalize(q);
-        return languageService.findAll().stream()
-                .filter(Objects::nonNull)
-                .filter(language -> needle.isEmpty() || matches(language.getAbbreviation(), needle))
-                .limit(MAX_ROWS)
-                .map(entityMapper::toLanguageDto)
-                .toList();
-    }
-
-    @PostMapping("/languages")
-    public LanguageDto createLanguage(@RequestBody LanguageDto dto) {
-        dto.setId(null);
-        return saveLanguage(dto);
-    }
-
-    @PutMapping("/languages/{id}")
-    public LanguageDto updateLanguage(@PathVariable("id") Long id, @RequestBody LanguageDto dto) {
-        dto.setId(id);
-        return saveLanguage(dto);
-    }
-
-    private LanguageDto saveLanguage(LanguageDto dto) {
-        return entityMapper.toLanguageDto(languageService.save(entityMapper.toLanguage(dto)));
-    }
-
-    @DeleteMapping("/languages/{id}")
-    public void deleteLanguage(@PathVariable("id") Long id) {
-        languageService.deleteById(id);
-    }
-
-    // ------------------------------------------------------------------ phong cách
-
-    @GetMapping("/styles")
-    public List<StyleDto> styles(@RequestParam(name = "q", defaultValue = "") String q) {
-        String needle = normalize(q);
-        return styleService.findAll().stream()
-                .filter(Objects::nonNull)
-                .filter(style -> needle.isEmpty() || matches(style.getDescription(), needle))
-                .limit(MAX_ROWS)
-                .map(entityMapper::toStyleDto)
-                .toList();
-    }
-
-    @PostMapping("/styles")
-    public StyleDto createStyle(@RequestBody StyleDto dto) {
-        dto.setId(null);
-        return saveStyle(dto);
-    }
-
-    @PutMapping("/styles/{id}")
-    public StyleDto updateStyle(@PathVariable("id") Long id, @RequestBody StyleDto dto) {
-        dto.setId(id);
-        return saveStyle(dto);
-    }
-
-    private StyleDto saveStyle(StyleDto dto) {
-        return entityMapper.toStyleDto(styleService.save(entityMapper.toStyle(dto)));
-    }
-
-    @DeleteMapping("/styles/{id}")
-    public void deleteStyle(@PathVariable("id") Long id) {
-        styleService.deleteById(id);
-    }
+    // Ngôn ngữ và phong cách là dữ liệu gần như cố định: chỉ còn trong danh sách
+    // lựa chọn của biểu mẫu (lookups), không mở API thêm/sửa/xoá.
 
     // ------------------------------------------------------------------ nguồn
 
@@ -460,6 +408,82 @@ public class AdminApi {
     @DeleteMapping("/structures/{id}")
     public void deleteStructure(@PathVariable("id") Long id) {
         structureService.deleteById(id);
+    }
+
+    // ------------------------------------------------------------------ bộ của cấu tạo
+
+    /** Các bộ con trực tiếp của một cấu tạo, sắp theo vị trí. */
+    @GetMapping("/structures/{id}/components")
+    public List<StructureComponentDto> structureComponents(@PathVariable("id") Long id) {
+        return structureComponentService.findByStructureId(id).stream()
+                .filter(Objects::nonNull)
+                .filter(component -> component.getId() != null)
+                .sorted(Comparator.comparingInt(AdminApi::positionOf))
+                .map(entityMapper::toStructureComponentDto)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    /**
+     * Thêm một cấu tạo con vào quan hệ với cấu tạo gốc. Không nhập vị trí thì
+     * bộ mới được xếp vào cuối (vị trí trống kế tiếp).
+     */
+    @PostMapping("/structures/{id}/components")
+    public StructureComponentDto addStructureComponent(@PathVariable("id") Long id,
+                                                       @RequestBody StructureComponentDto dto) {
+        Structure parent = structureService.findById(id);
+        if (parent == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cấu tạo " + id);
+        }
+        if (dto == null || dto.getStructureComponentId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu cấu tạo con");
+        }
+        Structure child = structureService.findById(dto.getStructureComponentId());
+        if (child == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Không tìm thấy cấu tạo con " + dto.getStructureComponentId());
+        }
+        StructureClassification classification = dto.getClassificationId() == null
+                ? null
+                : structureClassificationService.findById(dto.getClassificationId());
+
+        StructureComponent component = StructureComponent.builder()
+                .id(StructureComponentId.builder()
+                        .structureId(id)
+                        .structureComponentId(dto.getStructureComponentId())
+                        .classificationId(dto.getClassificationId())
+                        .position(dto.getPosition() != null && dto.getPosition() > 0
+                                ? dto.getPosition()
+                                : structureComponentService.nextFreePosition(parent))
+                        .build())
+                .structure(parent)
+                .structureComponent(child)
+                .structureClassification(classification)
+                .build();
+
+        structureComponentService.save(component);
+        return entityMapper.toStructureComponentDto(component);
+    }
+
+    @DeleteMapping("/structures/{id}/components/{structureComponentId}/{classificationId}/{position}")
+    public void deleteStructureComponent(@PathVariable("id") Long id,
+                                         @PathVariable("structureComponentId") Long structureComponentId,
+                                         @PathVariable("classificationId") Long classificationId,
+                                         @PathVariable("position") Integer position) {
+        structureComponentService.deleteById(StructureComponentId.builder()
+                .structureId(id)
+                .structureComponentId(structureComponentId)
+                .classificationId(classificationId)
+                .position(position)
+                .build());
+    }
+
+    /** Vị trí của một bộ (null coi như 0). */
+    private static int positionOf(StructureComponent component) {
+        if (component == null || component.getId() == null || component.getId().getPosition() == null) {
+            return 0;
+        }
+        return component.getId().getPosition();
     }
 
     // ------------------------------------------------------------------ quốc ngữ
@@ -946,7 +970,21 @@ public class AdminApi {
 
     /** Quan hệ cha – con giữa các thực thể (từ ghép). */
     @GetMapping("/entity-compositions")
-    public List<EntityCompositionDto> entityCompositions(@RequestParam(name = "q", defaultValue = "") String q) {
+    public List<EntityCompositionDto> entityCompositions(
+            @RequestParam(name = "q", defaultValue = "") String q,
+            @RequestParam(name = "parentEntityId", required = false) Long parentEntityId) {
+        // Khi biết thực thể cha: trả về đúng các thực thể con, xếp theo vị trí
+        if (parentEntityId != null) {
+            return entityCompositionService.findByParentEntityId(parentEntityId).stream()
+                    .filter(Objects::nonNull)
+                    .filter(composition -> composition.getId() != null)
+                    .sorted(Comparator.comparingLong(composition -> composition.getId().getPosition() == null
+                            ? 0L
+                            : composition.getId().getPosition()))
+                    .map(entityMapper::toEntityCompositionDto)
+                    .filter(Objects::nonNull)
+                    .toList();
+        }
         String needle = normalize(q);
         return entityCompositionService.findAll().stream()
                 .filter(Objects::nonNull)
@@ -959,6 +997,117 @@ public class AdminApi {
                 .map(entityMapper::toEntityCompositionDto)
                 .filter(Objects::nonNull)
                 .toList();
+    }
+
+    /**
+     * Các thực thể cha đang có cấu tạo con — mỗi thực thể một dòng, chỉ kèm xâu
+     * hiển thị của chính thực thể cha. Tìm theo thực thể cha (id, chữ Hán Nôm,
+     * chữ Quốc ngữ).
+     */
+    @GetMapping("/entity-compositions/parents")
+    public List<EntityCompositionParentRow> entityCompositionParents(
+            @RequestParam(name = "q", defaultValue = "") String q) {
+        String raw = q == null ? "" : q.trim();
+        String needle = fold(raw);
+        List<EntityComposition> compositions = new ArrayList<>(entityCompositionService.findAll());
+        compositions.sort(Comparator.comparingLong(composition -> {
+            if (composition == null || composition.getId() == null
+                    || composition.getId().getParentEntityId() == null) {
+                return Long.MAX_VALUE;
+            }
+            return composition.getId().getParentEntityId();
+        }));
+
+        Map<Long, EntityCompositionParentRow> rows = new LinkedHashMap<>();
+        for (EntityComposition composition : compositions) {
+            if (composition == null || composition.getId() == null) {
+                continue;
+            }
+            EntityX parent = composition.getParentEntity();
+            if (parent == null || parent.getId() == null || rows.containsKey(parent.getId())) {
+                continue;
+            }
+            EntityDto parentDto = entityMapper.toEntityDto(parent);
+            String label = safe(parentDto == null ? null : parentDto.getHnomString());
+            String qngu = safe(parentDto == null ? null : parentDto.getQnguString());
+            if (!qngu.isEmpty()) {
+                label = label.isEmpty() ? qngu : label + " " + qngu;
+            }
+            if (label.isEmpty()) {
+                label = "#" + parent.getId();
+            }
+            if (!needle.isEmpty()
+                    && !String.valueOf(parent.getId()).equals(raw)
+                    && !fold(label).contains(needle)) {
+                continue;
+            }
+            rows.put(parent.getId(), new EntityCompositionParentRow(parent.getId(), label));
+            if (rows.size() >= MAX_ROWS) {
+                break;
+            }
+        }
+        return new ArrayList<>(rows.values());
+    }
+
+    /** Một dòng trong danh sách thực thể cha của tab “Cấu tạo thực thể”. */
+    public record EntityCompositionParentRow(Long parentEntityId, String parentEntityString) {
+    }
+
+    /**
+     * Thay toàn bộ thực thể con của một thực thể cha: xoá các quan hệ cũ rồi lưu
+     * lại theo đúng thứ tự gửi lên, vị trí đánh từ 1.
+     */
+    @PutMapping("/entity-compositions/parents/{parentEntityId}/children")
+    public List<EntityCompositionDto> replaceEntityCompositionChildren(
+            @PathVariable("parentEntityId") Long parentEntityId,
+            @RequestBody EntityCompositionChildrenRequest request) {
+        EntityX parent = entityService.findById(parentEntityId);
+        if (parent == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Không tìm thấy thực thể cha " + parentEntityId);
+        }
+
+        // Xoá hết quan hệ cũ của thực thể cha này
+        for (EntityComposition old : entityCompositionService.findByParentEntityId(parentEntityId)) {
+            if (old != null && old.getId() != null) {
+                entityCompositionService.deleteById(old.getId());
+            }
+        }
+
+        List<Long> childIds = request == null || request.childEntityIds() == null
+                ? List.of()
+                : request.childEntityIds();
+        long position = 1;
+        List<EntityCompositionDto> result = new ArrayList<>();
+        for (Long childId : childIds) {
+            // Cho phép một thực thể con xuất hiện nhiều lần (mỗi lần một vị trí)
+            if (childId == null) {
+                continue;
+            }
+            EntityX child = entityService.findById(childId);
+            if (child == null) {
+                continue;
+            }
+            EntityComposition composition = EntityComposition.builder()
+                    .id(EntityCompositionId.builder()
+                            .parentEntityId(parentEntityId)
+                            .childEntityId(childId)
+                            .position(position++)
+                            .build())
+                    .parentEntity(parent)
+                    .childEntity(child)
+                    .build();
+            entityCompositionService.save(composition);
+            EntityCompositionDto dto = entityMapper.toEntityCompositionDto(composition);
+            if (dto != null) {
+                result.add(dto);
+            }
+        }
+        return result;
+    }
+
+    /** Dữ liệu gửi lên khi thay danh sách thực thể con của một thực thể cha. */
+    public record EntityCompositionChildrenRequest(List<Long> childEntityIds) {
     }
 
     @PostMapping("/entity-compositions")
@@ -1025,9 +1174,15 @@ public class AdminApi {
 
     // ------------------------------------------------------------------ diễn biến thực thể
 
-    /** Quan hệ biến đổi giữa hai thực thể. */
+    /**
+     * Quan hệ biến đổi giữa hai thực thể. Có thể lọc theo thực thể nguồn
+     * ({@code fromEntityId}) và thực thể đích ({@code toEntityId}).
+     */
     @GetMapping("/entity-evolutions")
-    public List<EntityEvolutionDto> entityEvolutions(@RequestParam(name = "q", defaultValue = "") String q) {
+    public List<EntityEvolutionDto> entityEvolutions(
+            @RequestParam(name = "q", defaultValue = "") String q,
+            @RequestParam(name = "fromEntityId", required = false) Long fromEntityId,
+            @RequestParam(name = "toEntityId", required = false) Long toEntityId) {
         String needle = normalize(q);
         return entityEvolutionService.findAll().stream()
                 .filter(Objects::nonNull)
@@ -1035,6 +1190,10 @@ public class AdminApi {
                 .filter(evolution -> needle.isEmpty()
                         || String.valueOf(evolution.getId().getFromEntityId()).equals(needle)
                         || String.valueOf(evolution.getId().getToEntityId()).equals(needle))
+                .filter(evolution -> fromEntityId == null
+                        || Objects.equals(evolution.getId().getFromEntityId(), fromEntityId))
+                .filter(evolution -> toEntityId == null
+                        || Objects.equals(evolution.getId().getToEntityId(), toEntityId))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toEntityEvolutionDto)
                 .filter(Objects::nonNull)
@@ -1220,6 +1379,18 @@ public class AdminApi {
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase();
+    }
+
+    /** Bỏ dấu tiếng Việt để tìm gần đúng: gõ "thay" vẫn khớp "thầy". */
+    private static String fold(String value) {
+        if (value == null) {
+            return "";
+        }
+        String decomposed = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD);
+        return decomposed.replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'D')
+                .toLowerCase();
     }
 
     private static boolean matches(String value, String needle) {

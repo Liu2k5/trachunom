@@ -69,14 +69,15 @@ export const ADMIN_RESOURCES: AdminResource[] = [
     {
         key: 'entity-compositions',
         label: 'Cấu tạo thực thể',
-        hint: 'Quan hệ cha – con giữa các thực thể (dùng cho từ ghép).',
-        idFields: ['parentEntityId', 'childEntityId', 'position'],
+        hint: 'Tìm theo thực thể cha. Chọn một thực thể cha để thêm, bỏ hay đổi thứ tự các thực thể con.',
+        searchPlaceholder: 'Ví dụ: 𱕧, chẳng hoặc id 214',
+        idFields: ['parentEntityId'],
         fields: [
             { key: 'parentEntityId', label: 'Thực thể cha', type: 'select', optionsKey: 'entities' },
             { key: 'childEntityId', label: 'Thực thể con', type: 'select', optionsKey: 'entities' },
             { key: 'position', label: 'Vị trí', type: 'number' },
         ],
-        columns: ['parentEntityId', 'childEntityId', 'position'],
+        columns: ['parentEntityString'],
     },
     {
         key: 'entity-evolutions',
@@ -188,24 +189,6 @@ export const ADMIN_RESOURCES: AdminResource[] = [
         fields: [
             { key: 'id', label: 'ID', type: 'number', idField: true },
             { key: 'description', label: 'Giải nghĩa', type: 'textarea' },
-        ],
-        columns: ['id', 'description'],
-    },
-    {
-        key: 'languages',
-        label: 'Ngôn ngữ',
-        fields: [
-            { key: 'id', label: 'ID', type: 'number', idField: true },
-            { key: 'abbreviation', label: 'Viết tắt', type: 'text' },
-        ],
-        columns: ['id', 'abbreviation'],
-    },
-    {
-        key: 'styles',
-        label: 'Phong cách',
-        fields: [
-            { key: 'id', label: 'ID', type: 'number', idField: true },
-            { key: 'description', label: 'Phong cách', type: 'text' },
         ],
         columns: ['id', 'description'],
     },

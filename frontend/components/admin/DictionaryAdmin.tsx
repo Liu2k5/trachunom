@@ -142,6 +142,24 @@ export default function DictionaryAdmin() {
     const [wordsFailed, setWordsFailed] = useState(false);
     const [newWordEntity, setNewWordEntity] = useState('');
     const [dragIndex, setDragIndex] = useState<number | null>(null);
+    // Bộ con của cấu tạo đang chọn (tab “Cấu tạo”)
+    const [components, setComponents] = useState<AdminRow[]>([]);
+    const [componentsLoading, setComponentsLoading] = useState(false);
+    const [componentsStatus, setComponentsStatus] = useState('');
+    const [componentsFailed, setComponentsFailed] = useState(false);
+    const [newComponentId, setNewComponentId] = useState('');
+    const [newComponentClassification, setNewComponentClassification] = useState('');
+    // Lọc diễn biến thực thể theo thực thể Từ / Đến
+    const [evolutionFrom, setEvolutionFrom] = useState('');
+    const [evolutionTo, setEvolutionTo] = useState('');
+    // Các thực thể con của thực thể cha đang chọn (tab “Cấu tạo thực thể”)
+    const [children, setChildren] = useState<ExampleWordItem[]>([]);
+    const [childrenLoading, setChildrenLoading] = useState(false);
+    const [childrenSaving, setChildrenSaving] = useState(false);
+    const [childrenStatus, setChildrenStatus] = useState('');
+    const [childrenFailed, setChildrenFailed] = useState(false);
+    const [newChildEntity, setNewChildEntity] = useState('');
+    const [childDragIndex, setChildDragIndex] = useState<number | null>(null);
 
     const resource = useMemo(
         () => ADMIN_RESOURCES.find(item => item.key === activeKey) ?? ADMIN_RESOURCES[0],
@@ -156,13 +174,15 @@ export default function DictionaryAdmin() {
             .catch(() => setLookups({}));
     }, []);
 
-    const loadRows = useCallback(async (target: AdminResource, search: string) => {
+    const loadRows = useCallback(async (target: AdminResource, search: string, extra = '') => {
         setLoading(true);
         setError('');
         try {
-            const response = await fetch(
-                `/api/admin/${target.key}?q=${encodeURIComponent(search.trim())}&limit=200`,
-            );
+            // Tab “Cấu tạo thực thể” liệt kê thực thể cha, không liệt kê từng quan hệ
+            const url = target.key === 'entity-compositions'
+                ? `/api/admin/entity-compositions/parents?q=${encodeURIComponent(search.trim())}`
+                : `/api/admin/${target.key}?q=${encodeURIComponent(search.trim())}&limit=200${extra ? `&${extra}` : ''}`;
+            const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(`Backend trả về ${response.status}`);
             }
@@ -176,16 +196,31 @@ export default function DictionaryAdmin() {
         }
     }, []);
 
+    /** Tham số lọc thêm: chỉ tab “Diễn biến thực thể” dùng thực thể Từ / Đến. */
+    const extraQuery = useMemo(() => {
+        if (resource.key !== 'entity-evolutions') {
+            return '';
+        }
+        const parts: string[] = [];
+        if (evolutionFrom) {
+            parts.push(`fromEntityId=${encodeURIComponent(evolutionFrom)}`);
+        }
+        if (evolutionTo) {
+            parts.push(`toEntityId=${encodeURIComponent(evolutionTo)}`);
+        }
+        return parts.join('&');
+    }, [resource.key, evolutionFrom, evolutionTo]);
+
     useEffect(() => {
         setSelected(null);
         setCreating(false);
         setDraft(toDraft(resource));
         setMessage('');
         const timer = window.setTimeout(() => {
-            void loadRows(resource, query);
+            void loadRows(resource, query, extraQuery);
         }, SEARCH_DEBOUNCE_MS);
         return () => window.clearTimeout(timer);
-    }, [resource, query, loadRows]);
+    }, [resource, query, extraQuery, loadRows]);
 
     const selectRow = (row: AdminRow) => {
         setSelected(row);
@@ -258,6 +293,199 @@ export default function DictionaryAdmin() {
         setCreating(true);
         setDraft(toDraft(resource));
         setMessage('');
+    };
+
+    /** Nạp danh sách cấu tạo con (đã sắp theo vị trí) của một cấu tạo gốc. */
+    const loadComponents = useCallback(async (structureId: string) => {
+        setComponentsLoading(true);
+        try {
+            const response = await fetch(`/api/admin/structures/${structureId}/components`);
+            const data = response.ok ? ((await response.json()) as AdminRow[]) : [];
+            setComponents((data ?? []).filter(row => row != null));
+        } catch {
+            setComponents([]);
+        } finally {
+            setComponentsLoading(false);
+        }
+    }, []);
+
+    // Mỗi lần chọn một cấu tạo khác: nạp lại bảng cấu tạo con
+    useEffect(() => {
+        setComponents([]);
+        setComponentsStatus('');
+        setComponentsFailed(false);
+        setNewComponentId('');
+        setNewComponentClassification('');
+        if (resource.key !== 'structures' || selected == null || selected.id == null) {
+            return;
+        }
+        void loadComponents(String(selected.id));
+    }, [resource.key, selected, loadComponents]);
+
+    /** Gắn một cấu tạo con vào cấu tạo gốc đang chọn (vị trí tự động nếu để trống). */
+    const addComponent = async () => {
+        const structureId = selected?.id;
+        if (structureId == null || !newComponentId) {
+            return;
+        }
+        setComponentsStatus('');
+        setComponentsFailed(false);
+        try {
+            const response = await fetch(`/api/admin/structures/${String(structureId)}/components`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    structureId: Number(structureId),
+                    structureComponentId: Number(newComponentId),
+                    classificationId:
+                        newComponentClassification === '' ? null : Number(newComponentClassification),
+                    position: null,
+                }),
+            });
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            setNewComponentId('');
+            setComponentsStatus('Đã thêm cấu tạo con.');
+            await loadComponents(String(structureId));
+        } catch (cause) {
+            setComponentsFailed(true);
+            setComponentsStatus(cause instanceof Error ? cause.message : 'Không thêm được cấu tạo con');
+        }
+    };
+
+    /** Bỏ một dòng cấu tạo con khỏi cấu tạo gốc. */
+    const removeComponent = async (row: AdminRow) => {
+        const structureId = selected?.id;
+        if (structureId == null) {
+            return;
+        }
+        setComponentsStatus('');
+        setComponentsFailed(false);
+        const path = [row.structureComponentId, row.classificationId, row.position]
+            .map(value => (value == null ? '0' : String(value)))
+            .join('/');
+        try {
+            const response = await fetch(
+                `/api/admin/structures/${String(structureId)}/components/${path}`,
+                { method: 'DELETE' },
+            );
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            setComponentsStatus('Đã xoá cấu tạo con.');
+            await loadComponents(String(structureId));
+        } catch (cause) {
+            setComponentsFailed(true);
+            setComponentsStatus(cause instanceof Error ? cause.message : 'Không xoá được cấu tạo con');
+        }
+    };
+
+    /** Nạp danh sách thực thể con (đã sắp theo vị trí) của một thực thể cha. */
+    const loadChildren = useCallback(async (parentEntityId: string) => {
+        setChildrenLoading(true);
+        try {
+            const response = await fetch(
+                `/api/admin/entity-compositions?parentEntityId=${encodeURIComponent(parentEntityId)}`,
+            );
+            const rows = response.ok ? ((await response.json()) as AdminRow[]) : [];
+            setChildren(
+                (rows ?? [])
+                    .filter(row => row != null && row.childEntityId != null)
+                    .sort((left, right) => Number(left.position ?? 0) - Number(right.position ?? 0))
+                    .map(row => ({
+                        entityId: String(row.childEntityId),
+                        label: entityLabel(row.childEntity, String(row.childEntityId)),
+                    })),
+            );
+        } catch {
+            setChildren([]);
+        } finally {
+            setChildrenLoading(false);
+        }
+    }, []);
+
+    // Mỗi lần chọn một thực thể cha khác: nạp lại danh sách thực thể con
+    useEffect(() => {
+        setChildren([]);
+        setChildrenStatus('');
+        setChildrenFailed(false);
+        setNewChildEntity('');
+        if (resource.key !== 'entity-compositions' || selected == null || selected.parentEntityId == null) {
+            return;
+        }
+        void loadChildren(String(selected.parentEntityId));
+    }, [resource.key, selected, loadChildren]);
+
+    /** Thêm một thực thể con vào cuối danh sách (chưa ghi xuống cơ sở dữ liệu). */
+    const addChild = async () => {
+        if (!newChildEntity) {
+            return;
+        }
+        let label = `#${newChildEntity}`;
+        try {
+            const response = await fetch(`/api/admin/entities?q=${encodeURIComponent(newChildEntity)}&limit=1`);
+            const rows = response.ok ? ((await response.json()) as AdminRow[]) : [];
+            label = entityLabel(rows?.[0], newChildEntity);
+        } catch {
+            // Giữ nhãn tạm nếu không đọc được thông tin thực thể
+        }
+        setChildren(previous => [...previous, { entityId: newChildEntity, label }]);
+        setNewChildEntity('');
+        setChildrenFailed(false);
+        setChildrenStatus('');
+    };
+
+    /** Bỏ một thực thể con khỏi danh sách (chưa ghi xuống cơ sở dữ liệu cho tới khi lưu). */
+    const removeChild = (index: number) => {
+        setChildren(previous => previous.filter((_, current) => current !== index));
+    };
+
+    /** Đổi chỗ hai thực thể con trong danh sách (kéo thả). */
+    const moveChild = (from: number, to: number) => {
+        if (from === to) {
+            return;
+        }
+        setChildren(previous => {
+            const next = [...previous];
+            const [item] = next.splice(from, 1);
+            next.splice(to, 0, item);
+            return next;
+        });
+    };
+
+    /** Ghi đè toàn bộ thực thể con của thực thể cha theo đúng thứ tự trong danh sách. */
+    const saveChildren = async () => {
+        const parentEntityId = selected?.parentEntityId;
+        if (parentEntityId == null) {
+            return;
+        }
+        setChildrenSaving(true);
+        setChildrenStatus('');
+        setChildrenFailed(false);
+        try {
+            const response = await fetch(
+                `/api/admin/entity-compositions/parents/${String(parentEntityId)}/children`,
+                {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ childEntityIds: children.map(child => Number(child.entityId)) }),
+                },
+            );
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            await loadChildren(String(parentEntityId));
+            setChildrenStatus('Đã lưu cấu tạo thực thể.');
+        } catch (cause) {
+            setChildrenFailed(true);
+            setChildrenStatus(cause instanceof Error ? cause.message : 'Không lưu được cấu tạo thực thể');
+        } finally {
+            setChildrenSaving(false);
+        }
     };
 
     /** Nạp danh sách thực thể (đã sắp theo vị trí) của một ví dụ. */
@@ -510,7 +738,7 @@ export default function DictionaryAdmin() {
         );
     };
 
-    const editable = creating || selected != null;
+    const editable = (creating || selected != null) && resource.key !== 'entity-compositions';
 
     return (
         <div className="dictionary-admin">
@@ -522,6 +750,8 @@ export default function DictionaryAdmin() {
                             className={`nav-link${item.key === resource.key ? ' active' : ''}`}
                             onClick={() => {
                                 setQuery('');
+                                setEvolutionFrom('');
+                                setEvolutionTo('');
                                 setActiveKey(item.key);
                             }}
                         >
@@ -539,6 +769,41 @@ export default function DictionaryAdmin() {
 
             <div className="row g-3">
                 <div className="col-12 col-lg-7">
+                    {resource.key === 'entity-evolutions' && (
+                        <div className="border rounded p-2 mb-2 bg-light">
+                            <div className="row g-2">
+                                <div className="col-12 col-md-6">
+                                    <label className="form-label small mb-1" htmlFor="admin-evolution-from">
+                                        Thực thể Từ
+                                    </label>
+                                    <FilterSelect
+                                        id="admin-evolution-from"
+                                        options={lookups.entities ?? []}
+                                        value={evolutionFrom}
+                                        placeholder="Mọi thực thể"
+                                        remotePath="entities"
+                                        remoteKey="entities"
+                                        onChange={setEvolutionFrom}
+                                    />
+                                </div>
+                                <div className="col-12 col-md-6">
+                                    <label className="form-label small mb-1" htmlFor="admin-evolution-to">
+                                        Thực thể Đến
+                                    </label>
+                                    <FilterSelect
+                                        id="admin-evolution-to"
+                                        options={lookups.entities ?? []}
+                                        value={evolutionTo}
+                                        placeholder="Mọi thực thể"
+                                        remotePath="entities"
+                                        remoteKey="entities"
+                                        onChange={setEvolutionTo}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="d-flex flex-wrap align-items-end gap-2 mb-2">
                         <div className="flex-grow-1" style={{ minWidth: '16rem' }}>
                             <label className="form-label small mb-1" htmlFor="admin-search">
@@ -552,13 +817,10 @@ export default function DictionaryAdmin() {
                                 onChange={event => setQuery(event.target.value)}
                             />
                         </div>
-                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={startCreate}>
-                            + Thêm mới
-                        </button>
                         <button
                             type="button"
                             className="btn btn-sm btn-outline-secondary"
-                            onClick={() => void loadRows(resource, query)}
+                            onClick={() => void loadRows(resource, query, extraQuery)}
                             disabled={loading}
                         >
                             Tải lại
@@ -626,12 +888,22 @@ export default function DictionaryAdmin() {
                 <div className="col-12 col-lg-5">
                     <div className="border rounded p-3 h-100">
                         <h2 className="h6 mb-1">
-                            {creating ? `Thêm ${resource.label.toLowerCase()}` : selected ? `Sửa ${resource.label.toLowerCase()}` : 'Chọn một bản ghi'}
+                            {resource.key === 'entity-compositions'
+                                ? selected
+                                    ? `Cấu tạo của ${formatCell(selected.parentEntityString)}`
+                                    : 'Chọn một thực thể cha'
+                                : creating
+                                    ? `Thêm ${resource.label.toLowerCase()}`
+                                    : selected
+                                        ? `Sửa ${resource.label.toLowerCase()}`
+                                        : 'Chọn một bản ghi'}
                         </h2>
                         <p className="small text-secondary mb-3">
-                            {editable
-                                ? 'Sửa các trường rồi bấm Lưu. Bấm Xoá để bỏ bản ghi khỏi từ điển.'
-                                : 'Bấm một dòng trong bảng để sửa, hoặc bấm “Thêm mới”.'}
+                            {resource.key === 'entity-compositions'
+                                ? 'Chọn thực thể con để thêm, kéo thả để đổi thứ tự, bấm ✕ để bỏ; sau đó bấm Lưu.'
+                                : editable
+                                    ? 'Sửa các trường rồi bấm Lưu. Bấm Xoá để bỏ bản ghi khỏi từ điển.'
+                                    : 'Bấm một dòng trong bảng để sửa, hoặc bấm “Thêm mới”.'}
                         </p>
 
                         {editable && (
@@ -792,6 +1064,200 @@ export default function DictionaryAdmin() {
                                     {wordsStatus && (
                                         <span className={`small ${wordsFailed ? 'text-danger' : 'text-success'}`}>
                                             {wordsStatus}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {resource.key === 'entity-compositions' && selected != null && (
+                            <div className="border-top mt-3 pt-3">
+                                <h3 className="h6 mb-1">Các thực thể con</h3>
+                                <p className="small text-secondary mb-2">
+                                    Thực thể cha
+                                    {selected.parentEntityId != null ? ` #${selected.parentEntityId}` : ''}: kéo thả
+                                    để đổi thứ tự, bấm ✕ để bỏ, chọn thực thể để thêm vào cuối. Khi lưu, vị trí
+                                    được đánh lại từ 1 và thay thế dữ liệu cũ.
+                                </p>
+
+                                {childrenLoading ? (
+                                    <span className="small text-secondary">Đang tải…</span>
+                                ) : children.length === 0 ? (
+                                    <p className="small text-secondary mb-2">
+                                        Thực thể này chưa có cấu tạo con nào.
+                                    </p>
+                                ) : (
+                                    <ol className="example-words">
+                                        {children.map((child, index) => (
+                                            <li
+                                                key={`${child.entityId}-${index}`}
+                                                className={`example-words__item${
+                                                    childDragIndex === index ? ' example-words__item--dragging' : ''
+                                                }`}
+                                                draggable
+                                                onDragStart={() => setChildDragIndex(index)}
+                                                onDragEnd={() => setChildDragIndex(null)}
+                                                onDragOver={event => event.preventDefault()}
+                                                onDrop={() => {
+                                                    if (childDragIndex != null) {
+                                                        moveChild(childDragIndex, index);
+                                                    }
+                                                    setChildDragIndex(null);
+                                                }}
+                                            >
+                                                <span className="example-words__handle" title="Kéo để đổi thứ tự">
+                                                    ⠿
+                                                </span>
+                                                <span className="example-words__order">{index + 1}.</span>
+                                                <span className="example-words__label" title={child.label}>
+                                                    {child.label}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-link text-danger p-0 ms-auto"
+                                                    title="Bỏ thực thể con"
+                                                    onClick={() => removeChild(index)}
+                                                >
+                                                    ✕
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+
+                                <div className="mt-2">
+                                    <FilterSelect
+                                        id="admin-composition-child-add"
+                                        options={lookups.entities ?? []}
+                                        value={newChildEntity}
+                                        disabled={childrenSaving}
+                                        placeholder="Chọn thực thể con để thêm"
+                                        remotePath="entities"
+                                        remoteKey="entities"
+                                        onChange={setNewChildEntity}
+                                    />
+                                </div>
+
+                                <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-secondary"
+                                        onClick={() => void addChild()}
+                                        disabled={!newChildEntity || childrenSaving}
+                                    >
+                                        + Thêm thực thể con
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary"
+                                        onClick={() => void saveChildren()}
+                                        disabled={childrenSaving}
+                                    >
+                                        {childrenSaving ? 'Đang lưu…' : 'Lưu cấu tạo'}
+                                    </button>
+                                    {childrenStatus && (
+                                        <span className={`small ${childrenFailed ? 'text-danger' : 'text-success'}`}>
+                                            {childrenStatus}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {resource.key === 'structures' && selected != null && (
+                            <div className="border-top mt-3 pt-3">
+                                <h3 className="h6 mb-1">Cấu tạo con</h3>
+                                <p className="small text-secondary mb-2">
+                                    Các cấu tạo con của cấu tạo gốc
+                                    {selected.id != null ? ` #${selected.id}` : ''}, xếp theo vị trí.
+                                    Bỏ trống vị trí để tự thêm vào cuối.
+                                </p>
+
+                                {componentsLoading ? (
+                                    <span className="small text-secondary">Đang tải…</span>
+                                ) : components.length === 0 ? (
+                                    <p className="small text-secondary mb-2">Cấu tạo này chưa có cấu tạo con.</p>
+                                ) : (
+                                    <div className="table-responsive" style={{ maxHeight: '18rem', overflowY: 'auto' }}>
+                                        <table className="table table-sm align-middle mb-2">
+                                            <thead className="table-light">
+                                                <tr>
+                                                    <th scope="col">Vị trí</th>
+                                                    <th scope="col">Cấu tạo con</th>
+                                                    <th scope="col">Loại</th>
+                                                    <th scope="col" />
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {components.map((component, index) => (
+                                                    <tr key={`${String(component.structureComponentId)}-${String(component.position)}-${index}`}>
+                                                        <td>{formatCell(component.position)}</td>
+                                                        <td>
+                                                            <span className="nom-char-medium">
+                                                                {formatCell(component.structureComponentCharacterString)}
+                                                            </span>{' '}
+                                                            <span className="text-secondary small">
+                                                                #{formatCell(component.structureComponentId)}
+                                                            </span>
+                                                        </td>
+                                                        <td className="text-nowrap">
+                                                            {formatCell(component.classificationDescription)}
+                                                        </td>
+                                                        <td className="text-end">
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-sm btn-link text-danger p-0"
+                                                                title="Bỏ cấu tạo con"
+                                                                onClick={() => void removeComponent(component)}
+                                                            >
+                                                                ✕
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+
+                                <div className="row g-2">
+                                    <div className="col-12">
+                                        <FilterSelect
+                                            id="admin-structure-component-add"
+                                            options={lookups.structures ?? []}
+                                            value={newComponentId}
+                                            disabled={componentsLoading}
+                                            placeholder="Chọn cấu tạo con để thêm"
+                                            remotePath="structures"
+                                            remoteKey="structures"
+                                            onChange={setNewComponentId}
+                                        />
+                                    </div>
+                                    <div className="col-12">
+                                        <FilterSelect
+                                            id="admin-structure-component-classification"
+                                            options={lookups.structureClassifications ?? []}
+                                            value={newComponentClassification}
+                                            disabled={componentsLoading}
+                                            placeholder="Quan hệ (biểu âm / biểu ý…)"
+                                            allowEmpty
+                                            onChange={setNewComponentClassification}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-secondary"
+                                        onClick={() => void addComponent()}
+                                        disabled={!newComponentId || componentsLoading}
+                                    >
+                                        + Thêm cấu tạo con
+                                    </button>
+                                    {componentsStatus && (
+                                        <span className={`small ${componentsFailed ? 'text-danger' : 'text-success'}`}>
+                                            {componentsStatus}
                                         </span>
                                     )}
                                 </div>

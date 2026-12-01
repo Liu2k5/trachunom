@@ -34,7 +34,8 @@ build/
 .vscode/
 
 ### Custom application properties ###
-/backend/src/main/resources/application.private.properties
+/backend/src/main/resources/application-private.properties
+/backend/src/main/resources/application-prod.properties
 
 ### Auto-generated files ###
 /backend/src/main/frontend/generated/
