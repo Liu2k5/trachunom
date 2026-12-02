@@ -134,6 +134,18 @@ export const ADMIN_RESOURCES: AdminResource[] = [
         columns: ['id', 'hnomString', 'qnguString', 'sourceNameQngu', 'page'],
     },
     {
+        key: 'images',
+        label: 'Ảnh dẫn chứng',
+        hint: 'Ảnh chụp trang tư liệu. Chọn một ảnh để thêm hoặc sửa các vùng đánh dấu chữ trên ảnh.',
+        fields: [
+            { key: 'id', label: 'ID', type: 'number', idField: true },
+            { key: 'sourceId', label: 'Nguồn', type: 'select', optionsKey: 'sources' },
+            { key: 'page', label: 'Trang', type: 'number' },
+            { key: 'link', label: 'Liên kết ảnh', type: 'text', placeholder: 'https://…' },
+        ],
+        columns: ['id', 'sourceNameQngu', 'page', 'link'],
+    },
+    {
         key: 'pronunciations',
         label: 'Phát âm',
         fields: [
@@ -238,6 +250,11 @@ export function optionFromRow(optionsKey: string, row: AdminRow): AdminOption | 
             return { id: String(id), label: text(row.description) || String(id) };
         case 'examples':
             return { id: String(id), label: `${id} · ${text(row.hnomString)} ${text(row.qnguString)}`.trim() };
+        case 'images':
+            return {
+                id: String(id),
+                label: `${id} · ${text(row.sourceNameQngu) || 'Không rõ nguồn'} – tr. ${text(row.page)}`.trim(),
+            };
         case 'radicals':
             return { id: String(id), label: `${text(row.string)} (${id})`.trim() };
         case 'languages':

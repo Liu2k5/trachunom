@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import AppToolbar from '@/components/AppToolbar';
+import { CONTENT_WIDTH_COOKIE, FONT_SIZE_COOKIE, isContentWidth, isFontSize } from '@/lib/appearance';
 import { isTheme, THEME_COOKIE } from '@/lib/theme';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './globals.css';
@@ -15,9 +16,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     const cookieStore = await cookies();
     const cookieTheme = cookieStore.get(THEME_COOKIE)?.value;
     const theme = isTheme(cookieTheme) ? cookieTheme : 'light';
+    const cookieFontSize = cookieStore.get(FONT_SIZE_COOKIE)?.value;
+    const fontSize = isFontSize(cookieFontSize) ? cookieFontSize : 'normal';
+    const cookieContentWidth = cookieStore.get(CONTENT_WIDTH_COOKIE)?.value;
+    const contentWidth = isContentWidth(cookieContentWidth) ? cookieContentWidth : 'normal';
 
     return (
-        <html lang="vi" data-bs-theme={theme}>
+        <html lang="vi" data-bs-theme={theme} data-font-size={fontSize} data-width={contentWidth}>
             <body>
                 <nav className="navbar navbar-expand bg-body border-bottom sticky-top shadow-sm">
                     <div className="container">
@@ -46,7 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                                 </Link>
                             </li>
                         </ul>
-                        <AppToolbar theme={theme} />
+                        <AppToolbar theme={theme} fontSize={fontSize} contentWidth={contentWidth} />
                     </div>
                 </nav>
 

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import FilterSelect from '@/components/admin/FilterSelect';
+import MarkPicker from '@/components/admin/MarkPicker';
+import type { MarkRect } from '@/components/admin/MarkPicker';
 import { ADMIN_RESOURCES, LOOKUP_PATHS } from '@/lib/adminResources';
 import type { AdminField, AdminLookups, AdminResource, AdminRow } from '@/lib/adminResources';
 
@@ -162,6 +164,13 @@ export default function DictionaryAdmin() {
     const [newChildEntity, setNewChildEntity] = useState('');
     const [childDragIndex, setChildDragIndex] = useState<number | null>(null);
     const [newParentEntity, setNewParentEntity] = useState('');
+    // Các vùng đánh dấu trên ảnh dẫn chứng đang chọn (tab “Ảnh dẫn chứng”)
+    const [marks, setMarks] = useState<AdminRow[]>([]);
+    const [marksLoading, setMarksLoading] = useState(false);
+    const [marksStatus, setMarksStatus] = useState('');
+    const [marksFailed, setMarksFailed] = useState(false);
+    const [markEntityId, setMarkEntityId] = useState('');
+    const [markRect, setMarkRect] = useState({ x: '', y: '', width: '', height: '' });
 
     const resource = useMemo(
         () => ADMIN_RESOURCES.find(item => item.key === activeKey) ?? ADMIN_RESOURCES[0],
@@ -441,9 +450,127 @@ export default function DictionaryAdmin() {
         }
     };
 
+    /** Nạp các vùng đánh dấu của một ảnh dẫn chứng. */
+    const loadMarks = useCallback(async (imageId: string) => {
+        setMarksLoading(true);
+        try {
+            const response = await fetch(`/api/admin/images/${imageId}/marks`);
+            const data = response.ok ? ((await response.json()) as AdminRow[]) : [];
+            setMarks((data ?? []).filter(row => row != null));
+        } catch {
+            setMarks([]);
+        } finally {
+            setMarksLoading(false);
+        }
+    }, []);
+
+    // Mỗi lần chọn một ảnh khác: nạp lại danh sách vùng đánh dấu và xoá biểu mẫu
+    useEffect(() => {
+        setMarks([]);
+        setMarksStatus('');
+        setMarksFailed(false);
+        setMarkEntityId('');
+        setMarkRect({ x: '', y: '', width: '', height: '' });
+        if (resource.key !== 'images' || selected == null || selected.id == null) {
+            return;
+        }
+        void loadMarks(String(selected.id));
+    }, [resource.key, selected, loadMarks]);
+
+    /** Vùng vừa kéo trên ảnh: điền toạ độ vào biểu mẫu. */
+    const pickMarkRect = (rect: MarkRect) => {
+        setMarkRect({
+            x: String(rect.x),
+            y: String(rect.y),
+            width: String(rect.width),
+            height: String(rect.height),
+        });
+        setMarksStatus('');
+        setMarksFailed(false);
+    };
+
+    /** Đưa một vùng đã có lên biểu mẫu để sửa toạ độ. */
+    const editMark = (row: AdminRow) => {
+        setMarkEntityId(row.entityId == null ? '' : String(row.entityId));
+        setMarkRect({
+            x: row.x == null ? '' : String(row.x),
+            y: row.y == null ? '' : String(row.y),
+            width: row.width == null ? '' : String(row.width),
+            height: row.height == null ? '' : String(row.height),
+        });
+        setMarksStatus('');
+        setMarksFailed(false);
+    };
+
+    /** Lưu vùng đánh dấu: thêm mới nếu thực thể chưa có, ngược lại cập nhật toạ độ. */
+    const saveMark = async () => {
+        const imageId = selected?.id;
+        if (imageId == null || !markEntityId) {
+            return;
+        }
+        const number = (value: string) => (value.trim() === '' ? null : Number(value));
+        const exists = marks.some(row => String(row.entityId) === markEntityId);
+        const url = exists
+            ? `/api/admin/marks/${String(imageId)}/${markEntityId}`
+            : '/api/admin/marks';
+        setMarksStatus('');
+        setMarksFailed(false);
+        try {
+            const response = await fetch(url, {
+                method: exists ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    imageId: Number(imageId),
+                    entityId: Number(markEntityId),
+                    x: number(markRect.x),
+                    y: number(markRect.y),
+                    width: number(markRect.width),
+                    height: number(markRect.height),
+                }),
+            });
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            await loadMarks(String(imageId));
+            setMarksStatus(exists ? 'Đã cập nhật vùng đánh dấu.' : 'Đã thêm vùng đánh dấu.');
+        } catch (cause) {
+            setMarksFailed(true);
+            setMarksStatus(cause instanceof Error ? cause.message : 'Không lưu được vùng đánh dấu');
+        }
+    };
+
+    /** Bỏ một vùng đánh dấu khỏi ảnh. */
+    const removeMark = async (row: AdminRow) => {
+        const imageId = selected?.id;
+        if (imageId == null || row.entityId == null) {
+            return;
+        }
+        setMarksStatus('');
+        setMarksFailed(false);
+        try {
+            const response = await fetch(
+                `/api/admin/marks/${String(imageId)}/${String(row.entityId)}`,
+                { method: 'DELETE' },
+            );
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            if (markEntityId === String(row.entityId)) {
+                setMarkEntityId('');
+                setMarkRect({ x: '', y: '', width: '', height: '' });
+            }
+            await loadMarks(String(imageId));
+            setMarksStatus('Đã xoá vùng đánh dấu.');
+        } catch (cause) {
+            setMarksFailed(true);
+            setMarksStatus(cause instanceof Error ? cause.message : 'Không xoá được vùng đánh dấu');
+        }
+    };
+
     /** Nạp danh sách thực thể con (đã sắp theo vị trí) của một thực thể cha. */
-    const loadChildren = useCallback(async (parentEntityId: string) => {
-        setChildrenLoading(true);
+    const loadChildren = useCallback(async (parentEntityId: string) => {        setChildrenLoading(true);
         try {
             const response = await fetch(
                 `/api/admin/entity-compositions?parentEntityId=${encodeURIComponent(parentEntityId)}`,
@@ -828,7 +955,7 @@ export default function DictionaryAdmin() {
             )}
 
             <div className="row g-3">
-                <div className="col-12 col-lg-7">
+                <div className="col-12 col-lg-3">
                     {resource.key === 'entity-evolutions' && (
                         <div className="border rounded p-2 mb-2 bg-light">
                             <div className="row g-2">
@@ -989,7 +1116,7 @@ export default function DictionaryAdmin() {
                     <div className="small text-secondary mt-1">{rows.length} bản ghi</div>
                 </div>
 
-                <div className="col-12 col-lg-5">
+                <div className="col-12 col-lg-9">
                     <div className="border rounded p-3 h-100">
                         <h2 className="h6 mb-1">
                             {resource.key === 'entity-compositions'
@@ -1168,6 +1295,137 @@ export default function DictionaryAdmin() {
                                     {wordsStatus && (
                                         <span className={`small ${wordsFailed ? 'text-danger' : 'text-success'}`}>
                                             {wordsStatus}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {resource.key === 'images' && selected != null && (
+                            <div className="border-top mt-3 pt-3">
+                                <h3 className="h6 mb-1">Vùng đánh dấu trên ảnh</h3>
+                                <p className="small text-secondary mb-2">
+                                    Kéo chuột trên ảnh để khoanh vùng chữ, chọn thực thể rồi bấm Lưu đánh dấu.
+                                    Bấm “Sửa” ở một dòng để nạp lại toạ độ của vùng đó.
+                                </p>
+
+                                <MarkPicker
+                                    link={selected.link == null || selected.link === '' ? undefined : String(selected.link)}
+                                    rects={marks.map(row => ({
+                                        rect: {
+                                            x: Number(row.x ?? 0),
+                                            y: Number(row.y ?? 0),
+                                            width: Number(row.width ?? 0),
+                                            height: Number(row.height ?? 0),
+                                        },
+                                        label: formatCell(row.entityString ?? row.entityId),
+                                    }))}
+                                    onPick={pickMarkRect}
+                                />
+
+                                {marksLoading ? (
+                                    <span className="small text-secondary">Đang tải…</span>
+                                ) : marks.length === 0 ? (
+                                    <p className="small text-secondary mb-2 mt-2">Ảnh này chưa có vùng đánh dấu nào.</p>
+                                ) : (
+                                    <div className="table-responsive mt-2" style={{ maxHeight: '16rem', overflowY: 'auto' }}>
+                                        <table className="table table-sm align-middle mb-2">
+                                            <thead className="table-light">
+                                                <tr>
+                                                    <th scope="col">Thực thể</th>
+                                                    <th scope="col">x</th>
+                                                    <th scope="col">y</th>
+                                                    <th scope="col">Rộng</th>
+                                                    <th scope="col">Cao</th>
+                                                    <th scope="col" />
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {marks.map((row, index) => (
+                                                    <tr key={`${String(row.entityId)}-${index}`}>
+                                                        <td>{formatCell(row.entityString ?? row.entityId)}</td>
+                                                        <td>{formatCell(row.x)}</td>
+                                                        <td>{formatCell(row.y)}</td>
+                                                        <td>{formatCell(row.width)}</td>
+                                                        <td>{formatCell(row.height)}</td>
+                                                        <td className="text-end text-nowrap">
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-sm btn-link p-0 me-2"
+                                                                onClick={() => editMark(row)}
+                                                            >
+                                                                Sửa
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-sm btn-link text-danger p-0"
+                                                                title="Bỏ vùng đánh dấu"
+                                                                onClick={() => void removeMark(row)}
+                                                            >
+                                                                ✕
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+
+                                <div className="row g-2 mt-1">
+                                    <div className="col-12">
+                                        <FilterSelect
+                                            id="admin-mark-entity"
+                                            options={lookups.entities ?? []}
+                                            value={markEntityId}
+                                            placeholder="Chọn thực thể của vùng đánh dấu"
+                                            remotePath="entities"
+                                            remoteKey="entities"
+                                            onChange={setMarkEntityId}
+                                        />
+                                    </div>
+                                    {(['x', 'y', 'width', 'height'] as const).map(key => (
+                                        <div className="col-6 col-md-3" key={key}>
+                                            <label className="form-label small mb-1" htmlFor={`admin-mark-${key}`}>
+                                                {key === 'x' ? 'x' : key === 'y' ? 'y' : key === 'width' ? 'Rộng' : 'Cao'}
+                                            </label>
+                                            <input
+                                                id={`admin-mark-${key}`}
+                                                type="number"
+                                                className="form-control form-control-sm"
+                                                value={markRect[key]}
+                                                onChange={event =>
+                                                    setMarkRect(previous => ({ ...previous, [key]: event.target.value }))
+                                                }
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary"
+                                        onClick={() => void saveMark()}
+                                        disabled={!markEntityId}
+                                    >
+                                        Lưu đánh dấu
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-secondary"
+                                        onClick={() => {
+                                            setMarkEntityId('');
+                                            setMarkRect({ x: '', y: '', width: '', height: '' });
+                                            setMarksStatus('');
+                                            setMarksFailed(false);
+                                        }}
+                                    >
+                                        Bỏ toạ độ
+                                    </button>
+                                    {marksStatus && (
+                                        <span className={`small ${marksFailed ? 'text-danger' : 'text-success'}`}>
+                                            {marksStatus}
                                         </span>
                                     )}
                                 </div>

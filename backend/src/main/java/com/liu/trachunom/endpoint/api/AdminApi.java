@@ -7,7 +7,9 @@ import com.liu.trachunom.dto.EntityEvolutionDto;
 import com.liu.trachunom.dto.ExampleDto;
 import com.liu.trachunom.dto.ExampleWordDto;
 import com.liu.trachunom.dto.ExplanationDto;
+import com.liu.trachunom.dto.ImageDto;
 import com.liu.trachunom.dto.LanguageDto;
+import com.liu.trachunom.dto.MarkDto;
 import com.liu.trachunom.dto.MeaningDto;
 import com.liu.trachunom.dto.MeaningExplanationDto;
 import com.liu.trachunom.dto.PronunciationDto;
@@ -25,6 +27,9 @@ import com.liu.trachunom.entity.entity.EntityCompositionId;
 import com.liu.trachunom.entity.entity.EntityEvolution;
 import com.liu.trachunom.entity.entity.EntityEvolutionId;
 import com.liu.trachunom.entity.entity.EntityX;
+import com.liu.trachunom.entity.evidence.Image;
+import com.liu.trachunom.entity.evidence.Mark;
+import com.liu.trachunom.entity.evidence.MarkId;
 import com.liu.trachunom.entity.evidence.Source;
 import com.liu.trachunom.entity.example.Example;
 import com.liu.trachunom.entity.example.ExampleWord;
@@ -51,6 +56,8 @@ import com.liu.trachunom.service.entity.EntityEvolutionService;
 import com.liu.trachunom.service.entity.EntityService;
 import com.liu.trachunom.service.entity.EvolutionDescriptionService;
 import com.liu.trachunom.service.entity.LanguageService;
+import com.liu.trachunom.service.evidence.ImageService;
+import com.liu.trachunom.service.evidence.MarkService;
 import com.liu.trachunom.service.evidence.SourceService;
 import com.liu.trachunom.service.evidence.StyleService;
 import com.liu.trachunom.service.example.ExampleService;
@@ -117,6 +124,8 @@ public class AdminApi {
     private final LanguageService languageService;
     private final StyleService styleService;
     private final SourceService sourceService;
+    private final ImageService imageService;
+    private final MarkService markService;
     private final ExampleService exampleService;
     private final ExampleWordService exampleWordService;
     private final ExplanationService explanationService;
@@ -279,6 +288,112 @@ public class AdminApi {
     @DeleteMapping("/sources/{id}")
     public void deleteSource(@PathVariable("id") Long id) {
         sourceService.deleteById(id);
+    }
+
+    // ------------------------------------------------------------------ ảnh dẫn chứng
+
+    /** Ảnh trang tư liệu dùng làm dẫn chứng; tìm theo nguồn, trang, liên kết hay id. */
+    @GetMapping("/images")
+    public List<ImageDto> images(@RequestParam(name = "q", defaultValue = "") String q) {
+        String needle = normalize(q);
+        Long idQuery = parseLong(q);
+        List<Image> rows = new ArrayList<>();
+        if (idQuery != null) {
+            Image byId = imageService.findById(idQuery);
+            if (byId != null) {
+                rows.add(byId);
+            }
+        }
+        if (rows.isEmpty()) {
+            rows.addAll(imageService.findAll());
+        }
+        return rows.stream()
+                .filter(Objects::nonNull)
+                .filter(image -> needle.isEmpty()
+                        || String.valueOf(image.getId()).equals(needle)
+                        || String.valueOf(image.getPage()).equals(needle)
+                        || matches(image.getLink(), needle)
+                        || matches(image.getSource() == null ? null : image.getSource().getNameQngu(), needle)
+                        || matches(image.getSource() == null ? null : image.getSource().getNameHnom(), needle))
+                .limit(MAX_ROWS)
+                .map(entityMapper::toImageDto)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @PostMapping("/images")
+    public ImageDto createImage(@RequestBody ImageDto dto) {
+        dto.setId(null);
+        return saveImage(dto);
+    }
+
+    @PutMapping("/images/{id}")
+    public ImageDto updateImage(@PathVariable("id") Long id, @RequestBody ImageDto dto) {
+        dto.setId(id);
+        return saveImage(dto);
+    }
+
+    private ImageDto saveImage(ImageDto dto) {
+        Image saved = imageService.save(entityMapper.toImage(dto));
+        return entityMapper.toImageDto(saved);
+    }
+
+    @DeleteMapping("/images/{id}")
+    public void deleteImage(@PathVariable("id") Long id) {
+        imageService.delete(id);
+    }
+
+    // ------------------------------------------------------------------ đánh dấu trên ảnh
+
+    /** Các vùng đánh dấu chữ trên một ảnh dẫn chứng. */
+    @GetMapping("/images/{id}/marks")
+    public List<MarkDto> imageMarks(@PathVariable("id") Long id) {
+        return markService.findByImageId(id).stream()
+                .filter(Objects::nonNull)
+                .map(entityMapper::toMarkDto)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @PostMapping("/marks")
+    public MarkDto createMark(@RequestBody MarkDto dto) {
+        return saveMark(dto);
+    }
+
+    /** Sửa toạ độ vùng đánh dấu của một cặp (ảnh, thực thể). */
+    @PutMapping("/marks/{imageId}/{entityId}")
+    public MarkDto updateMark(@PathVariable("imageId") Long imageId,
+                              @PathVariable("entityId") Long entityId,
+                              @RequestBody MarkDto dto) {
+        dto.setImageId(imageId);
+        dto.setEntityId(entityId);
+        return saveMark(dto);
+    }
+
+    private MarkDto saveMark(MarkDto dto) {
+        if (dto == null || dto.getImageId() == null || dto.getEntityId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Thiếu ảnh hoặc thực thể của vùng đánh dấu");
+        }
+        if (imageService.findById(dto.getImageId()) == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Không tìm thấy ảnh " + dto.getImageId());
+        }
+        if (entityService.findById(dto.getEntityId()) == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Không tìm thấy thực thể " + dto.getEntityId());
+        }
+        Mark saved = markService.save(entityMapper.toMark(dto));
+        return entityMapper.toMarkDto(saved);
+    }
+
+    @DeleteMapping("/marks/{imageId}/{entityId}")
+    public void deleteMark(@PathVariable("imageId") Long imageId,
+                           @PathVariable("entityId") Long entityId) {
+        markService.deleteById(MarkId.builder()
+                .imageId(imageId)
+                .entityId(entityId)
+                .build());
     }
 
     // ------------------------------------------------------------------ ký tự

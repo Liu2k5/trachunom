@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ImageEvidence } from '@/lib/types';
 
 type NaturalSize = { width: number; height: number };
@@ -13,6 +13,16 @@ type NaturalSize = { width: number; height: number };
 function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
     const [natural, setNatural] = useState<NaturalSize>();
     const [expanded, setExpanded] = useState(false);
+    const imageRef = useRef<HTMLImageElement>(null);
+
+    // Ảnh có thể đã tải xong trước khi React gắn sự kiện onLoad (ảnh trong cache):
+    // đọc lại kích thước thật để vẫn vẽ được vùng đánh dấu.
+    useEffect(() => {
+        const image = imageRef.current;
+        if (image && image.complete && image.naturalWidth > 0) {
+            setNatural({ width: image.naturalWidth, height: image.naturalHeight });
+        }
+    }, [item.link]);
 
     const { x, y, width, height } = item;
     const hasRect =
@@ -41,8 +51,9 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
                 onClick={() => setExpanded(value => !value)}
             >
                 {item.link ? (
-                    <>
+                    <span className="entity-evidence__stage">
                         <img
+                            ref={imageRef}
                             className="entity-evidence__image"
                             src={item.link}
                             alt={sourceName ? `Dẫn chứng: ${sourceName}` : `Dẫn chứng ${index + 1}`}
@@ -55,7 +66,7 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
                             }
                         />
                         {markStyle && <span className="entity-evidence__mark" style={markStyle} />}
-                    </>
+                    </span>
                 ) : (
                     <span className="entity-evidence__missing">Chưa có ảnh</span>
                 )}
