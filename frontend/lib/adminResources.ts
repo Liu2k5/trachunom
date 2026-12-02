@@ -69,7 +69,7 @@ export const ADMIN_RESOURCES: AdminResource[] = [
     {
         key: 'entity-compositions',
         label: 'Cấu tạo thực thể',
-        hint: 'Tìm theo thực thể cha. Chọn một thực thể cha để thêm, bỏ hay đổi thứ tự các thực thể con.',
+        hint: 'Chọn một thực thể cha ở ô bên phải để thêm, bỏ hay đổi thứ tự các thực thể con.',
         searchPlaceholder: 'Ví dụ: 𱕧, chẳng hoặc id 214',
         idFields: ['parentEntityId'],
         fields: [
@@ -191,17 +191,6 @@ export const ADMIN_RESOURCES: AdminResource[] = [
             { key: 'description', label: 'Giải nghĩa', type: 'textarea' },
         ],
         columns: ['id', 'description'],
-    },
-    {
-        key: 'radicals',
-        label: 'Bộ thủ',
-        fields: [
-            { key: 'id', label: 'ID', type: 'text', idField: true, alwaysEditable: true },
-            { key: 'radicalUnicode', label: 'Unicode bộ thủ', type: 'number' },
-            { key: 'unicode', label: 'Unicode', type: 'number' },
-            { key: 'strokeNumber', label: 'Số nét', type: 'number' },
-        ],
-        columns: ['id', 'string', 'radicalUnicode', 'unicode', 'strokeNumber'],
     },
 ];
 

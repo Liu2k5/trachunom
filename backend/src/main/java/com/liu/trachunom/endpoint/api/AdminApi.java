@@ -438,6 +438,10 @@ public class AdminApi {
         if (dto == null || dto.getStructureComponentId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu cấu tạo con");
         }
+        if (dto.getClassificationId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Thiếu quan hệ phân loại của cấu tạo con");
+        }
         Structure child = structureService.findById(dto.getStructureComponentId());
         if (child == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
@@ -476,6 +480,75 @@ public class AdminApi {
                 .classificationId(classificationId)
                 .position(position)
                 .build());
+    }
+
+    /**
+     * Thay toàn bộ cấu tạo con của một cấu tạo gốc: xoá các quan hệ cũ rồi lưu lại
+     * theo đúng thứ tự gửi lên, vị trí đánh lại từ 1 (dùng cho kéo thả đổi vị trí).
+     */
+    @PutMapping("/structures/{id}/components")
+    public List<StructureComponentDto> replaceStructureComponents(
+            @PathVariable("id") Long id,
+            @RequestBody StructureComponentsRequest request) {
+        Structure parent = structureService.findById(id);
+        if (parent == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cấu tạo " + id);
+        }
+
+        // Xoá hết quan hệ cũ của cấu tạo này
+        for (StructureComponent old : structureComponentService.findByStructureId(id)) {
+            if (old != null && old.getId() != null) {
+                structureComponentService.deleteById(old.getId());
+            }
+        }
+
+        List<StructureComponentItem> items = request == null || request.components() == null
+                ? List.of()
+                : request.components();
+        int position = 1;
+        List<StructureComponentDto> result = new ArrayList<>();
+        for (StructureComponentItem item : items) {
+            if (item == null || item.structureComponentId() == null) {
+                continue;
+            }
+            if (item.classificationId() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Thiếu quan hệ phân loại của cấu tạo con " + item.structureComponentId());
+            }
+            Structure child = structureService.findById(item.structureComponentId());
+            if (child == null) {
+                continue;
+            }
+            Long classificationId = item.classificationId();
+            StructureClassification classification = classificationId == null
+                    ? null
+                    : structureClassificationService.findById(classificationId);
+            StructureComponent component = StructureComponent.builder()
+                    .id(StructureComponentId.builder()
+                            .structureId(id)
+                            .structureComponentId(item.structureComponentId())
+                            .classificationId(classificationId)
+                            .position(position++)
+                            .build())
+                    .structure(parent)
+                    .structureComponent(child)
+                    .structureClassification(classification)
+                    .build();
+            structureComponentService.save(component);
+            StructureComponentDto dto = entityMapper.toStructureComponentDto(component);
+            if (dto != null) {
+                result.add(dto);
+            }
+        }
+        return result;
+    }
+
+    /** Dữ liệu gửi lên khi thay danh sách cấu tạo con của một cấu tạo gốc. */
+    public record StructureComponentsRequest(List<StructureComponentItem> components) {
+    }
+
+    /** Một cấu tạo con trong danh sách gửi lên (giữ nguyên quan hệ phân loại). */
+    public record StructureComponentItem(Long structureComponentId, Long classificationId) {
     }
 
     /** Vị trí của một bộ (null coi như 0). */

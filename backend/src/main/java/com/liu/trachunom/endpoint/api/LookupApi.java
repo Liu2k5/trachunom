@@ -193,7 +193,7 @@ public class LookupApi {
                 detail.getId(),
                 detail.getHnomString(),
                 detail.getQnguString(),
-                detail.getExplanationsString(),
+                listOrEmpty(detail.getExplanations()),
                 detail.getDescription(),
                 detail.isCompound(),
                 detail.isAttested(),

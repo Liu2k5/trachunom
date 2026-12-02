@@ -63,6 +63,7 @@ export type PronunciationDto = {
 
 export type MeaningDto = {
     id?: number;
+    explanations?: { id?: number; description?: string }[];
     explanationsString?: string;
 };
 
@@ -137,7 +138,8 @@ export type EntityDetail = {
     id?: number;
     hnomString?: string;
     qnguString?: string;
-    explanationsString?: string;
+    /** Các giải nghĩa của thực thể, mỗi giải nghĩa một dòng. */
+    explanations?: string[];
     description?: string;
     compound?: boolean;
     attested?: boolean;

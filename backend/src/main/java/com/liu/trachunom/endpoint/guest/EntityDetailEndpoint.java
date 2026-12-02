@@ -55,7 +55,7 @@ public class EntityDetailEndpoint {
                 .standardised(entity.isStandardised())
                 .hnomString(entityService.getHnomStringById(entity.getId()))
                 .qnguString(entityService.getQnguStringById(entity.getId()))
-                .explanationsString(entity.getExplanationsString())
+                .explanations(entity.getExplanationDescriptions())
                 .examples(
                         exampleService.findByEntityId(entity.getId()).stream()
                                 .map(entityMapper::toExampleDto)

@@ -80,4 +80,13 @@ public class EntityX {
         }
     }
 
+    /** Các dòng giải nghĩa của thực thể (mỗi giải nghĩa một dòng). */
+    public java.util.List<String> getExplanationDescriptions() {
+        try {
+            return this.meaning.getExplanationDescriptions();
+        } catch (Exception e) {
+            return java.util.List.of();
+        }
+    }
+
 }

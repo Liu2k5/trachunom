@@ -65,6 +65,13 @@ export default async function EntityPage({ params }: PageProps) {
     const codepoint = character?.characterString?.codePointAt(0);
     const radical = character?.radical;
     const radicalGlyph = radical?.string ?? character?.radicalString ?? null;
+    // Giải nghĩa: ưu tiên danh sách từng dòng của backend, dự phòng lấy từ nhóm giải nghĩa
+    const explanations =
+        entity.explanations && entity.explanations.length > 0
+            ? entity.explanations
+            : (entity.meaning?.explanations ?? [])
+                  .map(item => item.description ?? '')
+                  .filter(text => text !== '');
     // Từ ghép: hiển thị từng thành phần bằng NomGlyph
     const compositionComponents = (entity.compositionComponents ?? []).filter(item => item != null);
     const isCompound = entity.compound === true && compositionComponents.length > 0;
@@ -143,10 +150,12 @@ export default async function EntityPage({ params }: PageProps) {
             </div>
 
                 <section>
-                    <div className="section-head">
-                        <h2>Cấu tạo</h2>
-                        {structure && <StructureGuide operator={structure.operator} ids={ids} />}
-                    </div>
+                    {!isCompound && (
+                        <div className="section-head">
+                            <h2>Cấu tạo</h2>
+                            {structure && <StructureGuide operator={structure.operator} ids={ids} />}
+                        </div>
+                    )}
                     {tree ? (
                         <div className="my-3">
                             <StructureTree node={tree} />
@@ -173,9 +182,15 @@ export default async function EntityPage({ params }: PageProps) {
 
                 <section>
                     <h2>Ý nghĩa</h2>
-                    <p className="mb-0">
-                        {entity.meaning?.explanationsString || entity.explanationsString || 'Chưa có dữ liệu.'}
-                    </p>
+                    {explanations.length > 0 ? (
+                        <ul className="mb-0">
+                            {explanations.map((line, index) => (
+                                <li key={index}>{line}</li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="text-secondary mb-0">Chưa có dữ liệu.</p>
+                    )}
                 </section>
 
                 {(entity.sources?.length ?? 0) > 0 && (

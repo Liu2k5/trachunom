@@ -11,7 +11,7 @@ public record EntityLookupDto(
         Long id,
         String hnomString,
         String qnguString,
-        String explanationsString,
+        List<String> explanations,
         String description,
         boolean compound,
         boolean attested,

@@ -28,7 +28,8 @@ public class EntityDetailDto {
     // Derived fields
     private String hnomString;
     private String qnguString;
-    private String explanationsString;
+    /** Các giải nghĩa của thực thể, mỗi giải nghĩa một dòng. */
+    private List<String> explanations;
 
     // Related entities
     private List<EntityCompositionDto> compositions;

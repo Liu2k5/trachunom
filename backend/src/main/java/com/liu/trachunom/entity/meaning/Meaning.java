@@ -46,4 +46,15 @@ public class Meaning {
             return "";
         }
     }
+
+    /** Các dòng giải nghĩa riêng lẻ (mỗi giải nghĩa một dòng). */
+    public List<String> getExplanationDescriptions() {
+        if (explanations == null) {
+            return List.of();
+        }
+        return explanations.stream()
+                .filter(explanation -> explanation != null && explanation.getDescription() != null)
+                .map(Explanation::getDescription)
+                .toList();
+    }
 }
