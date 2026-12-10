@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import EntityEvidence from '@/components/EntityEvidence';
 import EntityGlyphList from '@/components/EntityGlyphList';
 import EntityTimeline from '@/components/EntityTimeline';
+import FavoriteButton from '@/components/FavoriteButton';
 import GlyphContent from '@/components/GlyphContent';
 import NomGlyph from '@/components/NomGlyph';
 import StructureGuide from '@/components/StructureGuide';
@@ -78,7 +79,16 @@ export default async function EntityPage({ params }: PageProps) {
 
     return (
         <div>
-            <h1>{entity.qnguString || 'Mục từ'}</h1>
+            <div className="d-flex flex-wrap align-items-center gap-2">
+                <h1 className="mb-0">{entity.qnguString || 'Mục từ'}</h1>
+                {entity.id != null && (
+                    <FavoriteButton
+                        id={entity.id}
+                        label={entity.qnguString}
+                        hnom={entity.hnomString}
+                    />
+                )}
+            </div>
             <div className="d-flex flex-wrap align-items-start gap-4 my-3">
                 <div className="flex-shrink-0">
                     {isCompound ? (

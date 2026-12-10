@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import FavoriteList from '@/components/FavoriteList';
 import SearchForm from '@/components/SearchForm';
 
 export const metadata = {
@@ -39,17 +39,7 @@ export default function HomePage() {
             </div>
 
             <div className="col-lg-3 d-none d-lg-block">
-                <div className="card">
-                    <div className="card-header py-2 fw-semibold">Mục lục</div>
-                    <div className="list-group list-group-flush small">
-                        <Link className="list-group-item list-group-item-action" href="/search?q=trời">
-                            Ví dụ: tra “trời”
-                        </Link>
-                        <Link className="list-group-item list-group-item-action" href="/entity/363">
-                            Ví dụ: mục từ “chẳng”
-                        </Link>
-                    </div>
-                </div>
+                <FavoriteList />
             </div>
         </div>
     );

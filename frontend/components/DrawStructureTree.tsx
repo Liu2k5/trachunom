@@ -17,7 +17,14 @@ import {
 } from '@/lib/ids';
 import type { IdsSize } from '@/lib/ids';
 import { adjustShapeTree } from '@/lib/structureAdjust';
-import { collectUnresolvedLeaves, expandShapeWithIds, isShapePlaceholder } from '@/lib/shape';
+import {
+    collectShapeLeafCharacters,
+    collectUnresolvedLeaves,
+    expandAdjustedLeaves,
+    expandShapeWithIds,
+    isShapePlaceholder,
+} from '@/lib/shape';
+import { ADJUSTMENT_GLYPHS } from '@/lib/glyphMetrics';
 import type { ShapeNodeData } from '@/lib/shape';
 
 /** Số lượt mở rộng bộ lá tối đa (mỗi lượt tra thêm một tầng cấu tạo). */
@@ -343,6 +350,20 @@ export default function DrawStructureTree({
                 }
                 current = next;
             }
+
+            // Chỉ tách những chữ lá mà bảng ADJUSTMENTS đã biết cách vẽ bộ con
+            // (ví dụ 礼 → ⿰礻乚), các chữ khác vẫn vẽ nguyên glyph
+            const leaves = Array.from(new Set(collectShapeLeafCharacters(current)));
+            const codepoints = leaves
+                .map(character => character.codePointAt(0))
+                .filter((codepoint): codepoint is number => codepoint != null);
+            if (codepoints.length > 0) {
+                const idsByCharacter = await loadCharacterIds(codepoints);
+                if (idsByCharacter.size > 0) {
+                    current = expandAdjustedLeaves(current, idsByCharacter, ADJUSTMENT_GLYPHS);
+                }
+            }
+
             if (!cancelled) {
                 setExpanded(adjustShapeTree(current));
             }

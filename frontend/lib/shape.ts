@@ -166,6 +166,68 @@ export function collectUnresolvedLeaves(
 }
 
 /**
+ * Các chữ lá của một hình (chỉ những mắt không có bộ con).
+ */
+export function collectShapeLeafCharacters(node: ShapeNodeData, output: string[] = []): string[] {
+    const children = (node.children ?? []).filter(child => child != null);
+    if (children.length === 0) {
+        if (node.character && !isShapePlaceholder(node.character)) {
+            output.push(node.character);
+        }
+        return output;
+    }
+    children.forEach(child => collectShapeLeafCharacters(child, output));
+    return output;
+}
+
+/**
+ * Tách những chữ lá mà bảng điều chỉnh glyph (`ADJUSTMENTS`) có thể xử lý: chữ
+ * lá chỉ được thay bằng cấu tạo con của nó khi bản thân chữ đó chưa có quy tắc
+ * điều chỉnh, <b>và</b> ít nhất một bộ con của nó đã được bảng điều chỉnh xác
+ * định (ví dụ 礼 = ⿰礻乚 với 礻 có quy tắc cắt/thay thế). Nhờ vậy chỉ các thành
+ * phần đã biết mới bị tách, các chữ khác vẫn vẽ nguyên glyph.
+ */
+export function expandAdjustedLeaves(
+    node: ShapeNodeData,
+    idsByCharacter: Map<string, string>,
+    adjustableGlyphs: ReadonlySet<string>,
+    depth = 0,
+): ShapeNodeData {
+    if (depth > 2 || node.substituted) {
+        return node;
+    }
+    const children = (node.children ?? []).filter(child => child != null);
+    if (children.length > 0) {
+        return {
+            ...node,
+            children: children.map(child =>
+                expandAdjustedLeaves(child, idsByCharacter, adjustableGlyphs, depth + 1),
+            ),
+        };
+    }
+
+    const character = node.character ?? '';
+    // Bộ đã có quy tắc điều chỉnh thì giữ nguyên (GlyphAdjustment tự cắt/thay thế)
+    if (!character || isShapePlaceholder(character) || adjustableGlyphs.has(character)) {
+        return node;
+    }
+
+    const ids = idsByCharacter.get(character);
+    if (!ids) {
+        return node;
+    }
+    const built = shapeFromIds(ids);
+    if (!built || built.character === character || (built.children ?? []).length === 0) {
+        return node;
+    }
+    const parts = collectShapeLeafCharacters(built);
+    if (!parts.some(part => adjustableGlyphs.has(part))) {
+        return node;
+    }
+    return built;
+}
+
+/**
  * Mở rộng những bộ lá mà mức CJK hiện tại không hiển thị được thành cấu tạo của
  * chính bộ đó (giống bước `DrawStructure` đệ quy của bản Vaadin). `idsByCharacter`
  * là bảng chữ → xâu IDS đã tra sẵn.
