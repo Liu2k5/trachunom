@@ -238,8 +238,14 @@ export function optionFromRow(optionsKey: string, row: AdminRow): AdminOption | 
     switch (optionsKey) {
         case 'entities':
             return { id: String(id), label: `${id} · ${text(row.hnomString)} ${text(row.qnguString)}`.trim() };
-        case 'structures':
-            return { id: String(id), label: `${id} · ${text(row.characterString)} ${text(row.characterWithPronunciationsString)}`.trim() };
+        case 'structures': {
+            // `characterWithPronunciationsString` đã bắt đầu bằng id ("191 繄 ê"),
+            // bỏ phần đó đi để nhãn không lặp số
+            const reading = text(row.characterWithPronunciationsString).trim();
+            const character = text(row.characterString).trim();
+            const detail = (reading || character).replace(/^\d+\s*/, '').trim() || character;
+            return { id: String(id), label: detail ? `${id} · ${detail}` : String(id) };
+        }
         case 'pronunciations':
             return { id: String(id), label: `${id} · ${text(row.pronunciationString)}`.trim() };
         case 'meanings':

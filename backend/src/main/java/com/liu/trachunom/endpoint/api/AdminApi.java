@@ -172,8 +172,19 @@ public class AdminApi {
                         classification.getDescription()))
                 .toList());
         result.put("structures", limited(structureService.findAll()).stream()
-                .map(structure -> new Option(String.valueOf(structure.getId()),
-                        structure.getId() + " · " + structure.getCharacterString()))
+                .map(structure -> {
+                    StructureDto dto = entityMapper.toStructureDto(structure);
+                    String detail = dto == null ? null : dto.getCharacterWithPronunciationsString();
+                    if (detail == null || detail.isBlank()) {
+                        detail = dto == null ? null : dto.getCharacterString();
+                    }
+                    // Xâu "191 繄 ê" đã có id ở đầu: bỏ đi để nhãn không lặp số
+                    if (detail != null) {
+                        detail = detail.replaceFirst("^\\d+\\s*", "").trim();
+                    }
+                    return new Option(String.valueOf(structure.getId()),
+                            structure.getId() + " · " + safe(detail));
+                })
                 .toList());
         result.put("quocNgus", limited(quocNguService.findAll()).stream()
                 .map(quocNgu -> new Option(String.valueOf(quocNgu.getId()), quocNgu.getDescription()))

@@ -238,6 +238,10 @@ export default function DictionaryAdmin() {
         setCreating(false);
         setDraft(toDraft(resource, row));
         setMessage('');
+        // Tab cấu tạo thực thể: ô chọn thực thể cha luôn phản ánh dòng đang chọn
+        if (resource.key === 'entity-compositions') {
+            setNewParentEntity(row.parentEntityId == null ? '' : String(row.parentEntityId));
+        }
     };
 
     // Khi chọn một nhóm giải nghĩa: nạp quan hệ gốc hiện tại của ý nghĩa đó
@@ -306,10 +310,15 @@ export default function DictionaryAdmin() {
         setMessage('');
     };
 
-    /** Chọn một thực thể làm thực thể cha mới cho tab “Cấu tạo thực thể”. */
-    const startCompositionParent = async () => {
-        const entityId = newParentEntity;
+    /**
+     * Chọn thực thể cha ở ô chọn của tab “Cấu tạo thực thể”: chọn xong là mở luôn
+     * bảng cấu tạo (thêm/bỏ/đổi thứ tự thực thể con) của thực thể đó.
+     */
+    const startCompositionParent = async (entityId: string) => {
+        setNewParentEntity(entityId);
+        setMessage('');
         if (!entityId) {
+            setSelected(null);
             return;
         }
         let label = `#${entityId}`;
@@ -322,8 +331,6 @@ export default function DictionaryAdmin() {
         }
         setCreating(false);
         setSelected({ parentEntityId: Number(entityId), parentEntityString: label });
-        setNewParentEntity('');
-        setMessage('');
     };
 
     /** Nạp danh sách cấu tạo con (đã sắp theo vị trí) của một cấu tạo gốc. */
@@ -939,6 +946,7 @@ export default function DictionaryAdmin() {
                                 setQuery('');
                                 setEvolutionFrom('');
                                 setEvolutionTo('');
+                                setNewParentEntity('');
                                 setActiveKey(item.key);
                             }}
                         >
@@ -1008,7 +1016,23 @@ export default function DictionaryAdmin() {
                                     onChange={setQuery}
                                 />
                             </div>
-                        ) : resource.key !== 'entity-compositions' && resource.key !== 'entity-evolutions' ? (
+                        ) : resource.key === 'entity-compositions' ? (
+                            // Tab cấu tạo thực thể: ô chọn thực thể cha, chọn xong là mở luôn bảng cấu tạo
+                            <div className="flex-grow-1" style={{ minWidth: '16rem' }}>
+                                <label className="form-label small mb-1" htmlFor="admin-composition-parent-add">
+                                    Thực thể cha
+                                </label>
+                                <FilterSelect
+                                    id="admin-composition-parent-add"
+                                    options={lookups.entities ?? []}
+                                    value={newParentEntity}
+                                    placeholder="Chọn hoặc gõ để tìm thực thể cha"
+                                    remotePath="entities"
+                                    remoteKey="entities"
+                                    onChange={value => void startCompositionParent(value)}
+                                />
+                            </div>
+                        ) : resource.key !== 'entity-evolutions' ? (
                             <div className="flex-grow-1" style={{ minWidth: '16rem' }}>
                                 <label className="form-label small mb-1" htmlFor="admin-search">
                                     Tìm trong “{resource.label}”
@@ -1022,29 +1046,7 @@ export default function DictionaryAdmin() {
                                 />
                             </div>
                         ) : null}
-                        {resource.key === 'entity-compositions' ? (
-                            <>
-                                <div style={{ minWidth: '13rem' }}>
-                                    <FilterSelect
-                                        id="admin-composition-parent-add"
-                                        options={lookups.entities ?? []}
-                                        value={newParentEntity}
-                                        placeholder="Chọn thực thể cha"
-                                        remotePath="entities"
-                                        remoteKey="entities"
-                                        onChange={setNewParentEntity}
-                                    />
-                                </div>
-                                <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-secondary"
-                                    onClick={() => void startCompositionParent()}
-                                    disabled={!newParentEntity}
-                                >
-                                    + Thêm thực thể cha
-                                </button>
-                            </>
-                        ) : (
+                        {resource.key !== 'entity-compositions' && (
                             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={startCreate}>
                                 + Thêm mới
                             </button>

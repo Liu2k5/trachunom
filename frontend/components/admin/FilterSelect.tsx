@@ -53,6 +53,8 @@ export default function FilterSelect({
     const [query, setQuery] = useState('');
     const [highlight, setHighlight] = useState(0);
     const [remoteOptions, setRemoteOptions] = useState<AdminOption[]>([]);
+    // Nhãn của lựa chọn vừa bấm: giữ lại để không bị hiện "#id" khi danh sách từ xa đang tải lại
+    const [chosen, setChosen] = useState<AdminOption | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
 
@@ -156,6 +158,8 @@ export default function FilterSelect({
     }, [highlight, open]);
 
     const choose = (nextValue: string) => {
+        const picked = merged.find(option => option.id === nextValue) ?? null;
+        setChosen(picked);
         onChange(nextValue);
         setQuery('');
         setOpen(false);
@@ -186,7 +190,9 @@ export default function FilterSelect({
         }
     };
 
-    const displayValue = open ? query : (selected?.label ?? (value ? `#${value}` : ''));
+    const selectedLabel =
+        selected?.label ?? (chosen && chosen.id === value ? chosen.label : value ? `#${value}` : '');
+    const displayValue = open ? query : selectedLabel;
 
     return (
         <div className="filter-select" ref={containerRef}>
