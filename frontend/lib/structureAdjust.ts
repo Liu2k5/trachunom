@@ -5,6 +5,7 @@ import {
     VERTICAL_OPERATORS,
     WRAP_OPERATORS,
 } from '@/lib/ids';
+import { shapeFromIds } from '@/lib/shape';
 import type { ShapeNodeData } from '@/lib/shape';
 
 /**
@@ -233,6 +234,87 @@ export function adjustShapeTokens(input: ShapeToken[]): ShapeToken[] {
     }
 
     return [stTypeDes, ...splittedSequences.flat()];
+}
+
+/** Chữ do dữ liệu sinh ra chứ không phải ký tự thật (ví dụ "[Cấu tạo #940]"). */
+function isPlaceholderCharacter(character: string | undefined): boolean {
+    return !character || character.startsWith('[');
+}
+
+/**
+ * Các chữ nằm ở toán hạng đầu của một cấu tạo bao và chưa có bộ con — đây là
+ * những chữ cần tra IDS chi tiết để `adjustShapeTokens` biết có phải tái cấu
+ * trúc hay không (backend chỉ trả IDS gốc, không phân tích sẵn bộ con).
+ */
+export function collectWrapOperandCharacters(
+    node: ShapeNodeData,
+    output: string[] = [],
+    firstOfWrap = false,
+    depth = 0,
+): string[] {
+    if (depth > 8 || node.substituted) {
+        return output;
+    }
+    const children = (node.children ?? []).filter(child => child != null);
+    if (children.length === 0) {
+        if (firstOfWrap && !isPlaceholderCharacter(node.character) && node.character) {
+            output.push(node.character);
+        }
+        return output;
+    }
+    const wrap = node.operator != null && WRAP_OPERATORS.includes(node.operator);
+    children.forEach((child, index) =>
+        collectWrapOperandCharacters(child, output, wrap && index === 0, depth + 1),
+    );
+    return output;
+}
+
+/**
+ * Thay toán hạng đầu (là một chữ đơn) của cấu tạo bao bằng cấu tạo con của chính
+ * chữ đó, dùng IDS đã tra sẵn. Nhờ vậy `adjustShapeTokens` nhìn được một tầng
+ * sâu hơn mà backend vẫn trả IDS gốc.
+ */
+export function expandWrapOperands(
+    node: ShapeNodeData,
+    idsByCharacter: Map<string, string>,
+    depth = 0,
+): ShapeNodeData {
+    if (depth > 8 || node.substituted) {
+        return node;
+    }
+    const children = (node.children ?? []).filter(child => child != null);
+    if (children.length === 0) {
+        return node;
+    }
+    const wrap = node.operator != null && WRAP_OPERATORS.includes(node.operator);
+    const mapped = children.map((child, index) => {
+        const prepared = wrap && index === 0 ? expandWrapOperand(child, idsByCharacter) : child;
+        return expandWrapOperands(prepared, idsByCharacter, depth + 1);
+    });
+    return { ...node, children: mapped };
+}
+
+/** Mở rộng một toán hạng nếu nó là chữ đơn có IDS chi tiết. */
+function expandWrapOperand(node: ShapeNodeData, idsByCharacter: Map<string, string>): ShapeNodeData {
+    if (node.substituted) {
+        return node;
+    }
+    if ((node.children ?? []).filter(child => child != null).length > 0) {
+        return node;
+    }
+    const character = node.character ?? '';
+    if (isPlaceholderCharacter(character)) {
+        return node;
+    }
+    const ids = idsByCharacter.get(character);
+    if (!ids) {
+        return node;
+    }
+    const built = shapeFromIds(ids);
+    if (!built || built.character === character || (built.children ?? []).length === 0) {
+        return node;
+    }
+    return built;
 }
 
 /**

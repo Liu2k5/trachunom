@@ -1,6 +1,6 @@
 import { inSupportedCjkRange } from '@/lib/cjkSupport';
 import type { CjkExtLevel } from '@/lib/cjkSupport';
-import { normalizeIdsComponents, parseIdsTree } from '@/lib/ids';
+import { measureIdsTree, normalizeIdsComponents, parseIdsTree } from '@/lib/ids';
 import type { IdsNode, IdsSize } from '@/lib/ids';
 import { findStructureMetrics } from '@/lib/structureMetrics';
 
@@ -63,6 +63,67 @@ export function metricsSizeOf(character: string | undefined): IdsSize | undefine
     return metrics?.width != null && metrics?.height != null
         ? { width: metrics.width, height: metrics.height }
         : undefined;
+}
+
+/**
+ * Kích thước của một bộ lá: ưu tiên bảng metrics; nếu bảng chưa đủ thì tính từ
+ * IDS của chính chữ đó (ví dụ 朝 = ⿰龺月 nên rộng 2 chứ không phải 1).
+ */
+export function sizeOfCharacter(character: string, idsByCharacter: Map<string, string>): IdsSize {
+    const metrics = findStructureMetrics(character);
+    if (metrics?.width != null && metrics?.height != null) {
+        return { width: metrics.width, height: metrics.height };
+    }
+    const ids = idsByCharacter.get(character);
+    const measured = ids ? measureIdsTree(parseIdsTree(normalizeIdsComponents(ids))) : undefined;
+    return {
+        width: metrics?.width ?? measured?.width ?? 1,
+        height: metrics?.height ?? measured?.height ?? 1,
+    };
+}
+
+/** Các chữ lá của một hình (chỉ những mắt không có bộ con). */
+export function collectShapeLeafCharacters(node: ShapeNodeData, output: string[] = []): string[] {
+    const children = (node.children ?? []).filter(child => child != null);
+    if (children.length === 0) {
+        if (node.character && !isShapePlaceholder(node.character)) {
+            output.push(node.character);
+        }
+        return output;
+    }
+    children.forEach(child => collectShapeLeafCharacters(child, output));
+    return output;
+}
+
+/**
+ * Gán kích thước cho các bộ lá mà bảng metrics chưa xác định đủ width/height,
+ * dựa trên IDS của chính chữ đó. Nhờ vậy việc chia ô cho các bộ con (⿰, ⿱…)
+ * dùng đúng tỉ lệ thật của từng thành phần.
+ */
+export function applyCharacterSizes(
+    node: ShapeNodeData,
+    idsByCharacter: Map<string, string>,
+    depth = 0,
+): ShapeNodeData {
+    if (depth > 8) {
+        return node;
+    }
+    const children = (node.children ?? []).filter(child => child != null);
+    if (children.length === 0) {
+        const character = node.character ?? '';
+        if (node.substituted || !character || isShapePlaceholder(character) || node.size) {
+            return node;
+        }
+        const metrics = findStructureMetrics(character);
+        if (metrics?.width != null && metrics?.height != null) {
+            return node;
+        }
+        return { ...node, size: sizeOfCharacter(character, idsByCharacter) };
+    }
+    return {
+        ...node,
+        children: children.map(child => applyCharacterSizes(child, idsByCharacter, depth + 1)),
+    };
 }
 
 /**
@@ -163,68 +224,6 @@ export function collectUnresolvedLeaves(
         output.add(codepoint);
     }
     return output;
-}
-
-/**
- * Các chữ lá của một hình (chỉ những mắt không có bộ con).
- */
-export function collectShapeLeafCharacters(node: ShapeNodeData, output: string[] = []): string[] {
-    const children = (node.children ?? []).filter(child => child != null);
-    if (children.length === 0) {
-        if (node.character && !isShapePlaceholder(node.character)) {
-            output.push(node.character);
-        }
-        return output;
-    }
-    children.forEach(child => collectShapeLeafCharacters(child, output));
-    return output;
-}
-
-/**
- * Tách những chữ lá mà bảng điều chỉnh glyph (`ADJUSTMENTS`) có thể xử lý: chữ
- * lá chỉ được thay bằng cấu tạo con của nó khi bản thân chữ đó chưa có quy tắc
- * điều chỉnh, <b>và</b> ít nhất một bộ con của nó đã được bảng điều chỉnh xác
- * định (ví dụ 礼 = ⿰礻乚 với 礻 có quy tắc cắt/thay thế). Nhờ vậy chỉ các thành
- * phần đã biết mới bị tách, các chữ khác vẫn vẽ nguyên glyph.
- */
-export function expandAdjustedLeaves(
-    node: ShapeNodeData,
-    idsByCharacter: Map<string, string>,
-    adjustableGlyphs: ReadonlySet<string>,
-    depth = 0,
-): ShapeNodeData {
-    if (depth > 2 || node.substituted) {
-        return node;
-    }
-    const children = (node.children ?? []).filter(child => child != null);
-    if (children.length > 0) {
-        return {
-            ...node,
-            children: children.map(child =>
-                expandAdjustedLeaves(child, idsByCharacter, adjustableGlyphs, depth + 1),
-            ),
-        };
-    }
-
-    const character = node.character ?? '';
-    // Bộ đã có quy tắc điều chỉnh thì giữ nguyên (GlyphAdjustment tự cắt/thay thế)
-    if (!character || isShapePlaceholder(character) || adjustableGlyphs.has(character)) {
-        return node;
-    }
-
-    const ids = idsByCharacter.get(character);
-    if (!ids) {
-        return node;
-    }
-    const built = shapeFromIds(ids);
-    if (!built || built.character === character || (built.children ?? []).length === 0) {
-        return node;
-    }
-    const parts = collectShapeLeafCharacters(built);
-    if (!parts.some(part => adjustableGlyphs.has(part))) {
-        return node;
-    }
-    return built;
 }
 
 /**

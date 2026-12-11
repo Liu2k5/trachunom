@@ -16,15 +16,14 @@ import {
     leafSize,
 } from '@/lib/ids';
 import type { IdsSize } from '@/lib/ids';
-import { adjustShapeTree } from '@/lib/structureAdjust';
+import { adjustShapeTree, collectWrapOperandCharacters, expandWrapOperands } from '@/lib/structureAdjust';
 import {
+    applyCharacterSizes,
     collectShapeLeafCharacters,
     collectUnresolvedLeaves,
-    expandAdjustedLeaves,
     expandShapeWithIds,
     isShapePlaceholder,
 } from '@/lib/shape';
-import { ADJUSTMENT_GLYPHS } from '@/lib/glyphMetrics';
 import type { ShapeNodeData } from '@/lib/shape';
 
 /** Số lượt mở rộng bộ lá tối đa (mỗi lượt tra thêm một tầng cấu tạo). */
@@ -351,16 +350,29 @@ export default function DrawStructureTree({
                 current = next;
             }
 
-            // Chỉ tách những chữ lá mà bảng ADJUSTMENTS đã biết cách vẽ bộ con
-            // (ví dụ 礼 → ⿰礻乚), các chữ khác vẫn vẽ nguyên glyph
-            const leaves = Array.from(new Set(collectShapeLeafCharacters(current)));
-            const codepoints = leaves
+            // Backend chỉ trả IDS gốc: toán hạng đầu của cấu tạo bao được tra IDS
+            // chi tiết ngay tại đây, chỉ khi cần cho việc tái cấu trúc
+            const wrapOperands = Array.from(new Set(collectWrapOperandCharacters(current)));
+            const wrapCodepoints = wrapOperands
                 .map(character => character.codePointAt(0))
                 .filter((codepoint): codepoint is number => codepoint != null);
-            if (codepoints.length > 0) {
-                const idsByCharacter = await loadCharacterIds(codepoints);
+            if (wrapCodepoints.length > 0) {
+                const idsByCharacter = await loadCharacterIds(wrapCodepoints);
                 if (idsByCharacter.size > 0) {
-                    current = expandAdjustedLeaves(current, idsByCharacter, ADJUSTMENT_GLYPHS);
+                    current = expandWrapOperands(current, idsByCharacter);
+                }
+            }
+
+            // Kích thước bộ lá: bảng metrics không phủ hết, nên với những chữ còn
+            // thiếu số đo thì tính từ IDS của chính chữ đó (朝 = ⿰龺月 nên rộng 2)
+            const leafCharacters = Array.from(new Set(collectShapeLeafCharacters(current)));
+            const leafCodepoints = leafCharacters
+                .map(character => character.codePointAt(0))
+                .filter((codepoint): codepoint is number => codepoint != null);
+            if (leafCodepoints.length > 0) {
+                const idsByCharacter = await loadCharacterIds(leafCodepoints);
+                if (idsByCharacter.size > 0) {
+                    current = applyCharacterSizes(current, idsByCharacter);
                 }
             }
 

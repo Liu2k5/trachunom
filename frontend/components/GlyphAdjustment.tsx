@@ -29,7 +29,7 @@ const DEFAULT_ADJUSTMENT: Adjustment = ['', 1, 1, 0, 0, 0, 0, 0, 0];
  * Mức phóng to mỗi bộ khi ghép thành chữ: nới rộng một chút để các bộ sát nhau hơn.
  * Hình chữ ghép từ nhiều bộ được thu nhỏ đúng bằng mức này để vẫn nằm gọn trong ô vuông.
  */
-export const GLYPH_SCALE = 1.2;
+export const GLYPH_SCALE = 1.1;
 
 /**
  * Tìm điều chỉnh cho một bộ ở vị trí tương ứng trong cấu tạo (index = -1: mọi vị trí).
