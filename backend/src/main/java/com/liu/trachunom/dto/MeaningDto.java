@@ -17,5 +17,7 @@ public class MeaningDto {
     private MeaningDto origin;
     private List<ExplanationDto> explanations;
     private String explanationsString;
+    /** Các chữ Hán Nôm đã được gán ý nghĩa này (cách nhau bởi dấu cách). */
+    private String charactersString;
 }
 

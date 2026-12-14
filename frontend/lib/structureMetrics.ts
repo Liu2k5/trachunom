@@ -38,7 +38,7 @@ const STRUCTURE_METRICS: StructureMetricsRow[] = [
     {character: '女', width: 0.75, height: 0.75, innerWidth: 0.6, innerHeight: 0.6},
     {character: '宀', height: 0.33},
     {character: '巴', innerWidth: 0.5, innerHeight: 0.8},
-    {character: '扌', width: 0.67},
+    // {character: '扌', width: 0.67},
     {character: '日', width: 0.67},
     {character: '气', innerWidth: 0.75, innerHeight: 0.6},
     {character: '氵', width: 0.67},

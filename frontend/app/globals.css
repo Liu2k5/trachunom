@@ -297,7 +297,7 @@ a.struct-node__char:hover {
 
 /* Dùng cho câu ví dụ: các từ đứng sát nhau hơn */
 .entity-strip--tight {
-    gap: 0.35rem 0.55rem;
+    gap: 0.15rem 0.2rem;
 }
 
 .entity-strip__item {

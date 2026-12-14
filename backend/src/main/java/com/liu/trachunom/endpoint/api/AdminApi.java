@@ -48,6 +48,7 @@ import com.liu.trachunom.entity.structure.StructureComponentId;
 import com.liu.trachunom.entity.structure.StructureType;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.repository.CharacterRepository;
+import com.liu.trachunom.repository.EntityRepository;
 import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.character.RadicalService;
 import com.liu.trachunom.service.entity.EntityCompositionService;
@@ -117,6 +118,7 @@ public class AdminApi {
 
     private final CharacterService characterService;
     private final CharacterRepository characterRepository;
+    private final EntityRepository entityRepository;
     private final RadicalService radicalService;
     private final EntityService entityService;
     private final EntityCompositionService entityCompositionService;
@@ -194,22 +196,37 @@ public class AdminApi {
                 .toList());
         result.put("pronunciations", limited(pronunciationService.findAll()).stream()
                 .map(pronunciation -> new Option(String.valueOf(pronunciation.getId()),
-                        pronunciation.getId() + " · " + safe(pronunciation.getString())))
+                        pronunciationOptionLabel(entityMapper.toPronunciationDto(pronunciation))))
                 .toList());
+        Map<Long, List<String>> meaningCharacters = meaningCharacters();
         result.put("meanings", limited(meaningService.findAll()).stream()
+                // Ý nghĩa chưa có giải nghĩa được xếp lên đầu để dễ bổ sung
+                .sorted(Comparator.comparingInt((Meaning meaning) ->
+                        isBlank(meaning.getExplanationsString()) ? 0 : 1))
                 .map(meaning -> new Option(String.valueOf(meaning.getId()),
-                        meaning.getId() + " · " + safe(meaning.getExplanationsString())))
+                        meaningOptionLabel(meaning, meaningCharacters.getOrDefault(meaning.getId(), List.of())),
+                        isBlank(meaning.getExplanationsString())))
                 .toList());
         result.put("explanations", limited(explanationService.findAll()).stream()
                 .map(explanation -> new Option(String.valueOf(explanation.getId()), explanation.getDescription()))
                 .toList());
-        result.put("entities", limited(entityService.findAll()).stream()
-                .map(entity -> {
-                    EntityDto dto = entityMapper.toEntityDto(entity);
-                    return new Option(String.valueOf(entity.getId()),
-                            entity.getId() + " · " + safe(dto == null ? null : dto.getHnomString())
-                                    + " " + safe(dto == null ? null : dto.getQnguString()));
-                })
+        List<EntityDto> entityDtos = limited(entityService.findAll()).stream()
+                .map(entityMapper::toEntityDto)
+                .filter(Objects::nonNull)
+                // Thực thể chưa có giải nghĩa được xếp lên đầu để dễ bổ sung
+                .sorted(Comparator.comparingInt((EntityDto dto) ->
+                        isBlank(dto.getExplanationsString()) ? 0 : 1))
+                .toList();
+        result.put("entities", entityDtos.stream()
+                .map(dto -> new Option(String.valueOf(dto.getId()),
+                        dto.getId() + " · " + safe(dto.getHnomString()) + " " + safe(dto.getQnguString()),
+                        isBlank(dto.getExplanationsString()),
+                        entitySearchText(dto)))
+                .toList());
+        // Như "entities" nhưng kèm giải nghĩa ngắn (dùng cho ô chọn thực thể thêm vào ví dụ)
+        result.put("entitiesWithMeaning", entityDtos.stream()
+                .map(dto -> new Option(String.valueOf(dto.getId()), entityOptionLabel(dto),
+                        isBlank(dto.getExplanationsString()), entitySearchText(dto)))
                 .toList());
         result.put("evolutionDescriptions", evolutionDescriptionService.findAll().stream()
                 .filter(Objects::nonNull)
@@ -531,17 +548,38 @@ public class AdminApi {
 
     // ------------------------------------------------------------------ cấu tạo
 
+    /**
+     * Tìm cấu tạo theo chữ, mã id hoặc **cách đọc** của thực thể dùng cấu tạo đó
+     * (gõ “bông” vẫn ra cấu tạo 𱽐, không cần gõ đúng chữ hay id).
+     */
     @GetMapping("/structures")
     public List<StructureDto> structures(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
+        String foldedNeedle = fold(q);
+        Map<Long, List<String>> readings = needle.isEmpty() ? Map.of() : structureReadings();
         return structureService.findAll().stream()
                 .filter(Objects::nonNull)
                 .filter(structure -> needle.isEmpty()
+                        || String.valueOf(structure.getId()).equals(needle)
                         || matches(structure.getCharacterString(), needle)
-                        || String.valueOf(structure.getId()).equals(needle))
+                        || readings.getOrDefault(structure.getId(), List.of()).stream()
+                                .anyMatch(reading -> matches(fold(reading), foldedNeedle)))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toStructureDto)
                 .toList();
+    }
+
+    /** Cách đọc của các thực thể, gom theo mã cấu tạo (một truy vấn duy nhất). */
+    private Map<Long, List<String>> structureReadings() {
+        Map<Long, List<String>> readings = new LinkedHashMap<>();
+        for (Object[] row : entityRepository.findStructureReadings()) {
+            if (row == null || row.length < 2 || row[0] == null || row[1] == null) {
+                continue;
+            }
+            Long structureId = ((Number) row[0]).longValue();
+            readings.computeIfAbsent(structureId, key -> new ArrayList<>()).add(String.valueOf(row[1]));
+        }
+        return readings;
     }
 
     @PostMapping("/structures")
@@ -768,6 +806,7 @@ public class AdminApi {
     @GetMapping("/pronunciations")
     public List<PronunciationDto> pronunciations(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
+        String foldedNeedle = fold(q);
         Long idQuery = parseLong(q);
         List<Pronunciation> rows = new ArrayList<>();
         if (idQuery != null) {
@@ -779,14 +818,32 @@ public class AdminApi {
         if (rows.isEmpty()) {
             rows.addAll(pronunciationService.findAll());
         }
+        // Chữ Hán Nôm dùng cách đọc này: cho phép tìm cả theo chữ ("𱽐")
+        Map<Long, List<String>> characters = needle.isEmpty() ? Map.of() : pronunciationCharacters();
         return rows.stream()
                 .filter(Objects::nonNull)
                 .filter(pronunciation -> needle.isEmpty()
                         || matches(pronunciation.getString(), needle)
-                        || String.valueOf(pronunciation.getId()).equals(needle))
+                        || String.valueOf(pronunciation.getId()).equals(needle)
+                        || characters.getOrDefault(pronunciation.getId(), List.of()).stream()
+                                .anyMatch(character -> matches(fold(character), foldedNeedle)))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toPronunciationDto)
                 .toList();
+    }
+
+    /** Chữ Hán Nôm theo từng mã cách đọc (một truy vấn duy nhất). */
+    private Map<Long, List<String>> pronunciationCharacters() {
+        Map<Long, List<String>> characters = new LinkedHashMap<>();
+        for (Object[] row : entityRepository.findPronunciationCharacters()) {
+            if (row == null || row.length < 2 || row[0] == null || row[1] == null) {
+                continue;
+            }
+            Long pronunciationId = ((Number) row[0]).longValue();
+            String character = new String(Character.toChars(((Number) row[1]).intValue()));
+            characters.computeIfAbsent(pronunciationId, key -> new ArrayList<>()).add(character);
+        }
+        return characters;
     }
 
     @PostMapping("/pronunciations")
@@ -864,6 +921,7 @@ public class AdminApi {
     @GetMapping("/meanings")
     public List<MeaningDto> meanings(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
+        String foldedNeedle = fold(q);
         Long idQuery = parseLong(q);
         List<Meaning> rows = new ArrayList<>();
         if (idQuery != null) {
@@ -875,13 +933,64 @@ public class AdminApi {
         if (rows.isEmpty()) {
             rows.addAll(meaningService.findAll());
         }
+        // Chữ Hán Nôm đã gán cho từng ý nghĩa: vừa để hiện trong nhãn, vừa để tìm theo chữ
+        Map<Long, List<String>> characters = meaningCharacters();
         return rows.stream()
                 .filter(Objects::nonNull)
                 .filter(meaning -> needle.isEmpty()
                         || matches(meaning.getExplanationsString(), needle)
-                        || String.valueOf(meaning.getId()).equals(needle))
+                        || String.valueOf(meaning.getId()).equals(needle)
+                        || characters.getOrDefault(meaning.getId(), List.of()).stream()
+                                .anyMatch(character -> matches(fold(character), foldedNeedle)))
+                // Ý nghĩa chưa có giải nghĩa được xếp lên đầu
+                .sorted(Comparator.comparingInt((Meaning meaning) ->
+                        isBlank(meaning.getExplanationsString()) ? 0 : 1))
                 .limit(MAX_ROWS)
-                .map(entityMapper::toMeaningDto)
+                .map(meaning -> withMeaningCharacters(entityMapper.toMeaningDto(meaning), characters))
+                .toList();
+    }
+
+    /** Chữ Hán Nôm theo từng mã ý nghĩa (một truy vấn duy nhất). */
+    private Map<Long, List<String>> meaningCharacters() {
+        Map<Long, List<String>> characters = new LinkedHashMap<>();
+        for (Object[] row : entityRepository.findMeaningCharacters()) {
+            if (row == null || row.length < 2 || row[0] == null || row[1] == null) {
+                continue;
+            }
+            Long meaningId = ((Number) row[0]).longValue();
+            String character = new String(Character.toChars(((Number) row[1]).intValue()));
+            if (character.isBlank()) {
+                continue;
+            }
+            List<String> list = characters.computeIfAbsent(meaningId, key -> new ArrayList<>());
+            if (!list.contains(character)) {
+                list.add(character);
+            }
+        }
+        return characters;
+    }
+
+    /** Gắn `charactersString` cho DTO ý nghĩa để ô chọn dựng nhãn kèm chữ Hán Nôm. */
+    private static MeaningDto withMeaningCharacters(MeaningDto dto, Map<Long, List<String>> characters) {
+        if (dto == null) {
+            return null;
+        }
+        List<String> list = dto.getId() == null ? List.of() : characters.getOrDefault(dto.getId(), List.of());
+        dto.setCharactersString(list.isEmpty() ? null : String.join(" ", list));
+        return dto;
+    }
+
+    /**
+     * Các ý nghĩa đã đi kèm một cách đọc trong những thực thể đã lưu — dùng để
+     * xếp chúng lên đầu ô chọn “Ý nghĩa” khi biểu mẫu đang chọn cách đọc đó.
+     */
+    @GetMapping("/pronunciations/{id}/meanings")
+    public List<MeaningDto> pronunciationMeanings(@PathVariable("id") Long id) {
+        Map<Long, List<String>> characters = meaningCharacters();
+        return meaningService.findByPronunciationId(id).stream()
+                .filter(Objects::nonNull)
+                .map(meaning -> withMeaningCharacters(entityMapper.toMeaningDto(meaning), characters))
+                .filter(Objects::nonNull)
                 .toList();
     }
 
@@ -962,6 +1071,9 @@ public class AdminApi {
         }
         return rows.stream()
                 .filter(Objects::nonNull)
+                // Thực thể chưa có giải nghĩa được xếp lên đầu
+                .sorted(Comparator.comparingInt((EntityX entity) ->
+                        isBlank(entity.getExplanationsString()) ? 0 : 1))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toEntityDto)
                 .filter(Objects::nonNull)
@@ -1008,16 +1120,28 @@ public class AdminApi {
 
     // ------------------------------------------------------------------ ví dụ
 
+    /**
+     * Tìm ví dụ theo id, nguồn hoặc **một phần** xâu Hán Nôm / Quốc ngữ của ví
+     * dụ (không phân biệt dấu và hoa thường), khớp ở bất kỳ vị trí nào trong xâu.
+     */
     @GetMapping("/examples")
     public List<ExampleDto> examples(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
+        String foldedNeedle = fold(q);
+        Long idQuery = parseLong(q);
         return exampleService.findAll().stream()
                 .filter(Objects::nonNull)
-                .filter(example -> needle.isEmpty()
-                        || String.valueOf(example.getId()).contains(needle)
-                        || matches(example.getSource() == null ? null : example.getSource().getNameQngu(), needle))
-                .limit(MAX_ROWS)
                 .map(entityMapper::toExampleDto)
+                .filter(Objects::nonNull)
+                .filter(dto -> needle.isEmpty()
+                        || (idQuery != null
+                                ? idQuery.equals(dto.getId())
+                                : String.valueOf(dto.getId()).contains(needle))
+                        || matches(fold(dto.getHnomString()), foldedNeedle)
+                        || matches(fold(dto.getQnguString()), foldedNeedle)
+                        || matches(fold(dto.getSourceNameQngu()), foldedNeedle)
+                        || matches(fold(dto.getSourceNameHnom()), foldedNeedle))
+                .limit(MAX_ROWS)
                 .toList();
     }
 
@@ -1470,10 +1594,15 @@ public class AdminApi {
 
     // ------------------------------------------------------------------ diễn biến âm đọc
 
-    /** Quan hệ biến đổi giữa hai cách đọc (quốc ngữ). */
+    /**
+     * Quan hệ biến đổi giữa hai cách đọc (quốc ngữ). Có thể lọc theo cách đọc
+     * nguồn ({@code fromPronunciationId}) và cách đọc đích ({@code toPronunciationId}).
+     */
     @GetMapping("/pronunciation-evolutions")
     public List<PronunciationEvolutionDto> pronunciationEvolutions(
-            @RequestParam(name = "q", defaultValue = "") String q) {
+            @RequestParam(name = "q", defaultValue = "") String q,
+            @RequestParam(name = "fromPronunciationId", required = false) Long fromPronunciationId,
+            @RequestParam(name = "toPronunciationId", required = false) Long toPronunciationId) {
         String needle = normalize(q);
         return pronunciationEvolutionService.findAll().stream()
                 .filter(Objects::nonNull)
@@ -1481,6 +1610,10 @@ public class AdminApi {
                 .filter(evolution -> needle.isEmpty()
                         || String.valueOf(evolution.getId().getFromPronunciationId()).equals(needle)
                         || String.valueOf(evolution.getId().getToPronunciationId()).equals(needle))
+                .filter(evolution -> fromPronunciationId == null
+                        || Objects.equals(evolution.getId().getFromPronunciationId(), fromPronunciationId))
+                .filter(evolution -> toPronunciationId == null
+                        || Objects.equals(evolution.getId().getToPronunciationId(), toPronunciationId))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toPronunciationEvolutionDto)
                 .filter(Objects::nonNull)
@@ -1579,10 +1712,73 @@ public class AdminApi {
         return entityMapper.toMeaningExplanationDto(saved != null ? saved : item);
     }
 
+    /**
+     * Thay toàn bộ giải nghĩa của một ý nghĩa: xoá các liên kết cũ rồi lưu lại
+     * theo đúng danh sách gửi lên (dùng cho tab “Nhóm giải nghĩa”).
+     */
+    @PutMapping("/meaning-explanations/meanings/{meaningId}/explanations")
+    public List<ExplanationDto> replaceMeaningExplanations(
+            @PathVariable("meaningId") Long meaningId,
+            @RequestBody MeaningExplanationRequest request) {
+        Meaning meaning = meaningService.findById(meaningId);
+        if (meaning == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Không tìm thấy ý nghĩa " + meaningId);
+        }
+
+        // Xoá hết liên kết cũ của ý nghĩa này
+        for (MeaningExplanation old : meaningExplanationService.findAll()) {
+            if (old != null && old.getId() != null
+                    && Objects.equals(old.getId().getMeaningId(), meaningId)) {
+                meaningExplanationService.deleteById(old.getId());
+            }
+        }
+
+        List<Long> explanationIds = request == null || request.explanationIds() == null
+                ? List.of()
+                : request.explanationIds();
+        List<ExplanationDto> result = new ArrayList<>();
+        for (Long explanationId : explanationIds) {
+            if (explanationId == null) {
+                continue;
+            }
+            Explanation explanation = explanationService.findById(explanationId);
+            if (explanation == null) {
+                continue;
+            }
+            MeaningExplanation item = MeaningExplanation.builder()
+                    .id(MeaningExplanationId.builder()
+                            .meaningId(meaningId)
+                            .explanationId(explanationId)
+                            .build())
+                    .meaning(meaning)
+                    .explanation(explanation)
+                    .build();
+            meaningExplanationService.save(item);
+            result.add(entityMapper.toExplanationDto(explanation));
+        }
+        return result;
+    }
+
+    /** Dữ liệu gửi lên khi thay danh sách giải nghĩa của một ý nghĩa. */
+    public record MeaningExplanationRequest(List<Long> explanationIds) {
+    }
+
     // ------------------------------------------------------------------ tiện ích
 
-    /** Một lựa chọn trong ô chọn của biểu mẫu. */
-    public record Option(String id, String label) {
+    /**
+     * Một lựa chọn trong ô chọn của biểu mẫu. {@code search} là xâu dùng để so
+     * khớp khi gõ nếu khác nhãn hiển thị (ví dụ thực thể chỉ so khớp id và âm
+     * đọc, không so khớp phần giải nghĩa).
+     */
+    public record Option(String id, String label, boolean empty, String search) {
+        public Option(String id, String label) {
+            this(id, label, false, null);
+        }
+
+        public Option(String id, String label, boolean empty) {
+            this(id, label, empty, null);
+        }
     }
 
     /** Dữ liệu gửi lên khi tạo/sửa một chữ. */
@@ -1624,6 +1820,84 @@ public class AdminApi {
 
     private static boolean matches(String value, String needle) {
         return value != null && value.toLowerCase().contains(needle);
+    }
+
+    /**
+     * Nhãn một lựa chọn phát âm: "1044 · bông — 𱽐 葻" (kèm các chữ Hán Nôm đã
+     * được xác định với cách đọc đó, mỗi chữ một lần).
+     */
+    private static String pronunciationOptionLabel(PronunciationDto dto) {
+        if (dto == null) {
+            return "";
+        }
+        String reading = safe(dto.getPronunciationString()).trim();
+        String characters = safe(dto.getCharacterWithPronunciationsString()).trim();
+        if (!reading.isEmpty() && characters.startsWith(reading)) {
+            characters = characters.substring(reading.length()).trim();
+        }
+        characters = java.util.Arrays.stream(characters.split("\\s+"))
+                .filter(token -> !token.isEmpty())
+                .distinct()
+                .reduce((left, right) -> left + " " + right)
+                .orElse("");
+        String head = (dto.getId() + " · " + reading).trim();
+        return characters.isEmpty() ? head : head + " — " + characters;
+    }
+
+    /**
+     * Xâu so khớp của một lựa chọn thực thể: id, chữ Hán Nôm và âm đọc — không
+     * gồm giải nghĩa.
+     */
+    private static String entitySearchText(EntityDto dto) {
+        if (dto == null) {
+            return "";
+        }
+        return (dto.getId() + " · " + safe(dto.getHnomString()) + " " + safe(dto.getQnguString())).trim();
+    }
+
+    /**
+     * Nhãn một lựa chọn thực thể kèm giải nghĩa ngắn: "12 · 冊 sách — Văn bản…".
+     * Giải nghĩa bị cắt ngắn để dòng chọn không quá dài.
+     */
+    private static String entityOptionLabel(EntityDto dto) {
+        if (dto == null) {
+            return "";
+        }
+        String head = (dto.getId() + " · " + safe(dto.getHnomString()) + " " + safe(dto.getQnguString())).trim();
+        String explanation = safe(dto.getExplanationsString())
+                .replaceAll("\\s+", " ")
+                // Bỏ dấu " ..." mà mapper thêm khi có nhiều giải nghĩa
+                .replaceAll("\\s*\\.\\.\\.$", "")
+                .trim();
+        if (explanation.length() > 60) {
+            explanation = explanation.substring(0, 60) + "…";
+        }
+        return explanation.isEmpty() ? head : head + " — " + explanation;
+    }
+
+    /**
+     * Nhãn một lựa chọn ý nghĩa: "1026 - 𱽐 葻 - Chất sợi trong quả…".
+     * Phần nào trống thì bỏ qua (các ý nghĩa chưa có giải nghĩa được xếp lên đầu
+     * danh sách thay vì hiện chữ “trống”).
+     */
+    private static String meaningOptionLabel(Meaning meaning, List<String> characters) {
+        List<String> parts = new ArrayList<>();
+        parts.add(meaning == null ? "" : String.valueOf(meaning.getId()));
+        String hnom = characters == null ? "" : String.join(" ", characters).trim();
+        if (!hnom.isEmpty()) {
+            parts.add(hnom);
+        }
+        String description = meaning == null
+                ? ""
+                : safe(meaning.getExplanationsString()).replaceAll("\\s+", " ").trim();
+        if (!description.isEmpty()) {
+            parts.add(description);
+        }
+        return String.join(" - ", parts);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     private static String safe(String value) {

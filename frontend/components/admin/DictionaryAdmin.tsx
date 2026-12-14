@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import FilterSelect from '@/components/admin/FilterSelect';
 import MarkPicker from '@/components/admin/MarkPicker';
 import type { MarkRect } from '@/components/admin/MarkPicker';
-import { ADMIN_RESOURCES, LOOKUP_PATHS } from '@/lib/adminResources';
-import type { AdminField, AdminLookups, AdminResource, AdminRow } from '@/lib/adminResources';
+import { ADMIN_RESOURCES, LOOKUP_PATHS, optionFromRow } from '@/lib/adminResources';
+import type { AdminField, AdminLookups, AdminOption, AdminResource, AdminRow } from '@/lib/adminResources';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -155,6 +155,9 @@ export default function DictionaryAdmin() {
     // Lọc diễn biến thực thể theo thực thể Từ / Đến
     const [evolutionFrom, setEvolutionFrom] = useState('');
     const [evolutionTo, setEvolutionTo] = useState('');
+    // Lọc diễn biến âm đọc theo cách đọc gốc / đích
+    const [pronunciationEvolutionFrom, setPronunciationEvolutionFrom] = useState('');
+    const [pronunciationEvolutionTo, setPronunciationEvolutionTo] = useState('');
     // Các thực thể con của thực thể cha đang chọn (tab “Cấu tạo thực thể”)
     const [children, setChildren] = useState<ExampleWordItem[]>([]);
     const [childrenLoading, setChildrenLoading] = useState(false);
@@ -186,11 +189,77 @@ export default function DictionaryAdmin() {
     const [replacing, setReplacing] = useState(false);
     // Đổi khóa ô chọn tệp sau mỗi lần tải lên để có thể chọn lại đúng tệp đó
     const [fileInputKey, setFileInputKey] = useState(0);
+    // Các ý nghĩa đã đi kèm cách đọc đang chọn (xếp lên đầu ô chọn Ý nghĩa ở tab Thực thể)
+    const [pronunciationMeanings, setPronunciationMeanings] = useState<AdminOption[]>([]);
+    // Các giải nghĩa của ý nghĩa đang chọn (tab “Nhóm giải nghĩa”)
+    const [meaningExplanations, setMeaningExplanations] = useState<
+        { explanationId: string; description: string }[]
+    >([]);
+    const [meaningExplanationsLoading, setMeaningExplanationsLoading] = useState(false);
+    const [meaningExplanationsSaving, setMeaningExplanationsSaving] = useState(false);
+    const [meaningExplanationsStatus, setMeaningExplanationsStatus] = useState('');
+    const [meaningExplanationsFailed, setMeaningExplanationsFailed] = useState(false);
+    const [newExplanationId, setNewExplanationId] = useState('');
+    // Tạo / xoá ý nghĩa (tab “Ý nghĩa”)
+    const [newMeaningOrigin, setNewMeaningOrigin] = useState('');
+    const [creatingMeaning, setCreatingMeaning] = useState(false);
+    const [deletingMeaning, setDeletingMeaning] = useState(false);
+    const [meaningSaveStatus, setMeaningSaveStatus] = useState('');
+    const [meaningSaveFailed, setMeaningSaveFailed] = useState(false);
 
     const resource = useMemo(
         () => ADMIN_RESOURCES.find(item => item.key === activeKey) ?? ADMIN_RESOURCES[0],
         [activeKey],
     );
+
+    /**
+     * Chưa chọn bản ghi nào thì biểu mẫu mặc định ở chế độ thêm mới: người dùng
+     * nhập ngay mà không cần bấm “Thêm mới”.
+     */
+    const isCreating = creating || selected == null;
+
+    // Chọn cách đọc ở tab Thực thể: nạp các ý nghĩa đã đi kèm cách đọc đó
+    // (trong các thực thể đã lưu) để xếp chúng lên đầu ô chọn “Ý nghĩa”
+    const selectedPronunciationId = typeof draft.pronunciationId === 'string' ? draft.pronunciationId : '';
+    useEffect(() => {
+        if (resource.key !== 'entities' || !selectedPronunciationId) {
+            setPronunciationMeanings([]);
+            return;
+        }
+        let cancelled = false;
+        fetch(`/api/admin/pronunciations/${encodeURIComponent(selectedPronunciationId)}/meanings`)
+            .then(response => (response.ok ? (response.json() as Promise<AdminRow[]>) : []))
+            .then(rows => {
+                if (cancelled) {
+                    return;
+                }
+                setPronunciationMeanings(
+                    (rows ?? [])
+                        .map(row => optionFromRow('meanings', row))
+                        .filter((option): option is AdminOption => option != null),
+                );
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setPronunciationMeanings([]);
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [resource.key, selectedPronunciationId]);
+
+    /** Ô chọn Ý nghĩa ở tab Thực thể: ý nghĩa của cách đọc đang chọn lên trước. */
+    const meaningOptions = useMemo(() => {
+        const all = lookups.meanings ?? [];
+        if (resource.key !== 'entities' || pronunciationMeanings.length === 0) {
+            return all;
+        }
+        const prioritized = new Set(pronunciationMeanings.map(option => option.id));
+        const ordered = [...pronunciationMeanings, ...all.filter(option => !prioritized.has(option.id))];
+        // Lựa chọn chưa có mô tả (giải nghĩa) luôn đứng đầu danh sách
+        return ordered.sort((left, right) => Number(right.empty === true) - Number(left.empty === true));
+    }, [resource.key, pronunciationMeanings, lookups.meanings]);
 
     // Nạp dữ liệu cho các ô chọn một lần
     useEffect(() => {
@@ -204,10 +273,13 @@ export default function DictionaryAdmin() {
         setLoading(true);
         setError('');
         try {
-            // Tab “Cấu tạo thực thể” liệt kê thực thể cha, không liệt kê từng quan hệ
+            // Tab “Cấu tạo thực thể” liệt kê thực thể cha, không liệt kê từng quan hệ;
+            // tab “Nhóm giải nghĩa” liệt kê các ý nghĩa để chọn ở bảng bên trái
             const url = target.key === 'entity-compositions'
                 ? `/api/admin/entity-compositions/parents?q=${encodeURIComponent(search.trim())}`
-                : `/api/admin/${target.key}?q=${encodeURIComponent(search.trim())}&limit=200${extra ? `&${extra}` : ''}`;
+                : target.key === 'meaning-explanations'
+                    ? `/api/admin/meanings?q=${encodeURIComponent(search.trim())}&limit=200`
+                    : `/api/admin/${target.key}?q=${encodeURIComponent(search.trim())}&limit=200${extra ? `&${extra}` : ''}`;
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(`Backend trả về ${response.status}`);
@@ -222,20 +294,29 @@ export default function DictionaryAdmin() {
         }
     }, []);
 
-    /** Tham số lọc thêm: chỉ tab “Diễn biến thực thể” dùng thực thể Từ / Đến. */
+    /**
+     * Tham số lọc thêm: tab “Diễn biến thực thể” lọc theo thực thể Từ / Đến;
+     * tab “Diễn biến âm đọc” lọc theo cách đọc gốc / đích.
+     */
     const extraQuery = useMemo(() => {
-        if (resource.key !== 'entity-evolutions') {
-            return '';
-        }
         const parts: string[] = [];
-        if (evolutionFrom) {
-            parts.push(`fromEntityId=${encodeURIComponent(evolutionFrom)}`);
-        }
-        if (evolutionTo) {
-            parts.push(`toEntityId=${encodeURIComponent(evolutionTo)}`);
+        if (resource.key === 'entity-evolutions') {
+            if (evolutionFrom) {
+                parts.push(`fromEntityId=${encodeURIComponent(evolutionFrom)}`);
+            }
+            if (evolutionTo) {
+                parts.push(`toEntityId=${encodeURIComponent(evolutionTo)}`);
+            }
+        } else if (resource.key === 'pronunciation-evolutions') {
+            if (pronunciationEvolutionFrom) {
+                parts.push(`fromPronunciationId=${encodeURIComponent(pronunciationEvolutionFrom)}`);
+            }
+            if (pronunciationEvolutionTo) {
+                parts.push(`toPronunciationId=${encodeURIComponent(pronunciationEvolutionTo)}`);
+            }
         }
         return parts.join('&');
-    }, [resource.key, evolutionFrom, evolutionTo]);
+    }, [resource.key, evolutionFrom, evolutionTo, pronunciationEvolutionFrom, pronunciationEvolutionTo]);
 
     useEffect(() => {
         setSelected(null);
@@ -257,6 +338,12 @@ export default function DictionaryAdmin() {
         if (resource.key === 'entity-compositions') {
             setNewParentEntity(row.parentEntityId == null ? '' : String(row.parentEntityId));
         }
+        // Tab ý nghĩa: xoá biểu mẫu sửa giải nghĩa đang dở khi đổi ý nghĩa
+        if (resource.key === 'meaning-explanations') {
+            setNewExplanationId('');
+            setMeaningSaveStatus('');
+            setMeaningSaveFailed(false);
+        }
     };
 
     // Khi chọn một nhóm giải nghĩa: nạp quan hệ gốc hiện tại của ý nghĩa đó
@@ -267,7 +354,7 @@ export default function DictionaryAdmin() {
         if (resource.key !== 'meaning-explanations' || selected == null) {
             return;
         }
-        const meaningId = selected.meaningId;
+        const meaningId = selected.meaningId ?? selected.id;
         if (meaningId == null) {
             return;
         }
@@ -292,7 +379,7 @@ export default function DictionaryAdmin() {
 
     /** Lưu nhóm giải nghĩa nguồn gốc cho ý nghĩa đang chọn. */
     const saveOrigin = async () => {
-        const meaningId = selected?.meaningId;
+        const meaningId = selected?.meaningId ?? selected?.id;
         if (meaningId == null) {
             return;
         }
@@ -955,26 +1042,198 @@ export default function DictionaryAdmin() {
         }
     };
 
-    const save = async () => {
-        setSaving(true);
-        setMessage('');
-        setError('');
+    /** Nạp các giải nghĩa hiện có của một ý nghĩa (tab “Nhóm giải nghĩa”). */
+    const loadMeaningExplanations = useCallback(async (meaningId: string) => {
+        setMeaningExplanationsLoading(true);
         try {
-            const segments = creating ? null : idPath(resource, selected);
-            const url = creating || segments == null
-                ? `/api/admin/${resource.key}`
-                : `/api/admin/${resource.key}/${segments.map(encodeURIComponent).join('/')}`;
-            const response = await fetch(url, {
-                method: creating || segments == null ? 'POST' : 'PUT',
+            const response = await fetch(`/api/admin/meanings?q=${encodeURIComponent(meaningId)}&limit=1`);
+            const rows = response.ok ? ((await response.json()) as AdminRow[]) : [];
+            const row = (rows ?? []).find(item => String(item.id) === meaningId) ?? rows?.[0];
+            const list = Array.isArray(row?.explanations) ? (row?.explanations as AdminRow[]) : [];
+            setMeaningExplanations(
+                list
+                    .filter(item => item != null && item.id != null)
+                    .map(item => ({
+                        explanationId: String(item.id),
+                        description: item.description == null ? '' : String(item.description),
+                    })),
+            );
+        } catch {
+            setMeaningExplanations([]);
+        } finally {
+            setMeaningExplanationsLoading(false);
+        }
+    }, []);
+
+    // Mỗi lần chọn một ý nghĩa khác: nạp lại nhóm giải nghĩa của ý nghĩa đó
+    useEffect(() => {
+        setMeaningExplanations([]);
+        setMeaningExplanationsStatus('');
+        setMeaningExplanationsFailed(false);
+        setNewExplanationId('');
+        if (resource.key !== 'meaning-explanations' || selected == null || selected.id == null) {
+            return;
+        }
+        void loadMeaningExplanations(String(selected.id));
+    }, [resource.key, selected, loadMeaningExplanations]);
+
+    /** Thêm một giải nghĩa đã có vào nhóm (chưa ghi xuống cơ sở dữ liệu). */
+    const addMeaningExplanation = async () => {
+        if (!newExplanationId) {
+            return;
+        }
+        if (meaningExplanations.some(item => item.explanationId === newExplanationId)) {
+            setMeaningExplanationsFailed(true);
+            setMeaningExplanationsStatus('Giải nghĩa này đã có trong nhóm.');
+            return;
+        }
+        let description = '';
+        try {
+            const response = await fetch(`/api/admin/explanations?q=${encodeURIComponent(newExplanationId)}&limit=1`);
+            const rows = response.ok ? ((await response.json()) as AdminRow[]) : [];
+            const row = (rows ?? []).find(item => String(item.id) === newExplanationId) ?? rows?.[0];
+            description = row?.description == null ? '' : String(row.description);
+        } catch {
+            // Giữ mô tả trống nếu không đọc được thông tin giải nghĩa
+        }
+        setMeaningExplanations(previous => [...previous, { explanationId: newExplanationId, description }]);
+        setNewExplanationId('');
+        setMeaningExplanationsFailed(false);
+        setMeaningExplanationsStatus('');
+    };
+
+    /** Bỏ một giải nghĩa khỏi nhóm (chưa ghi xuống cơ sở dữ liệu cho tới khi lưu). */
+    const removeMeaningExplanation = (index: number) => {
+        setMeaningExplanations(previous => previous.filter((_, current) => current !== index));
+        setMeaningExplanationsFailed(false);
+        setMeaningExplanationsStatus('');
+    };
+
+    /** Ghi đè toàn bộ giải nghĩa của ý nghĩa theo đúng danh sách hiện tại. */
+    const saveMeaningExplanations = async () => {
+        const meaningId = selected?.id;
+        if (meaningId == null) {
+            return;
+        }
+        setMeaningExplanationsSaving(true);
+        setMeaningExplanationsStatus('');
+        setMeaningExplanationsFailed(false);
+        try {
+            const response = await fetch(
+                `/api/admin/meaning-explanations/meanings/${String(meaningId)}/explanations`,
+                {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        explanationIds: meaningExplanations.map(item => Number(item.explanationId)),
+                    }),
+                },
+            );
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            await loadMeaningExplanations(String(meaningId));
+            setMeaningExplanationsStatus('Đã lưu nhóm giải nghĩa.');
+            await loadRows(resource, query);
+        } catch (cause) {
+            setMeaningExplanationsFailed(true);
+            setMeaningExplanationsStatus(cause instanceof Error ? cause.message : 'Không lưu được nhóm giải nghĩa');
+        } finally {
+            setMeaningExplanationsSaving(false);
+        }
+    };
+
+    /** Tạo một ý nghĩa mới (mã tự động) — tab “Ý nghĩa”. */
+    const createMeaning = async () => {
+        setCreatingMeaning(true);
+        setMeaningSaveStatus('');
+        setMeaningSaveFailed(false);
+        try {
+            const response = await fetch('/api/admin/meanings', {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(toPayload(resource, draft, creating)),
+                body: JSON.stringify({ originId: newMeaningOrigin === '' ? null : Number(newMeaningOrigin) }),
             });
             if (!response.ok) {
                 const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
                 throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
             }
-            setMessage(creating ? 'Đã thêm bản ghi mới.' : 'Đã lưu thay đổi.');
+            const saved = (await response.json().catch(() => null)) as AdminRow | null;
+            setNewMeaningOrigin('');
+            setMeaningSaveStatus(
+                saved?.id == null ? 'Đã tạo ý nghĩa mới.' : `Đã tạo ý nghĩa #${String(saved.id)}.`,
+            );
+            await loadRows(resource, query);
+            if (saved != null && typeof saved === 'object' && saved.id != null) {
+                setSelected(saved);
+                setDraft(toDraft(resource, saved));
+            }
+        } catch (cause) {
+            setMeaningSaveFailed(true);
+            setMeaningSaveStatus(cause instanceof Error ? cause.message : 'Không tạo được ý nghĩa');
+        } finally {
+            setCreatingMeaning(false);
+        }
+    };
+
+    /** Xoá ý nghĩa đang chọn — tab “Ý nghĩa”. */
+    const deleteMeaning = async () => {
+        const meaningId = selected?.id;
+        if (meaningId == null) {
+            return;
+        }
+        if (!window.confirm(`Xoá ý nghĩa #${String(meaningId)}?`)) {
+            return;
+        }
+        setDeletingMeaning(true);
+        setMeaningSaveStatus('');
+        setMeaningSaveFailed(false);
+        try {
+            const response = await fetch(`/api/admin/meanings/${encodeURIComponent(String(meaningId))}`, {
+                method: 'DELETE',
+            });
+            if (!response.ok) {
+                throw new Error(`Backend trả về ${response.status}`);
+            }
+            setSelected(null);
+            setDraft(toDraft(resource));
+            setMeaningSaveStatus('Đã xoá ý nghĩa.');
+            await loadRows(resource, query);
+        } catch (cause) {
+            setMeaningSaveFailed(true);
+            setMeaningSaveStatus(cause instanceof Error ? cause.message : 'Không xoá được ý nghĩa');
+        } finally {
+            setDeletingMeaning(false);
+        }
+    };
+
+    const save = async () => {
+        setSaving(true);
+        setMessage('');
+        setError('');
+        try {
+            const segments = isCreating ? null : idPath(resource, selected);
+            const url = isCreating || segments == null
+                ? `/api/admin/${resource.key}`
+                : `/api/admin/${resource.key}/${segments.map(encodeURIComponent).join('/')}`;
+            const response = await fetch(url, {
+                method: isCreating || segments == null ? 'POST' : 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(toPayload(resource, draft, isCreating)),
+            });
+            if (!response.ok) {
+                const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            setMessage(isCreating ? 'Đã thêm bản ghi mới.' : 'Đã lưu thay đổi.');
             setCreating(false);
+            // Bản ghi vừa thêm được chọn luôn để tránh bấm Lưu lần nữa lại tạo bản trùng
+            const saved = (await response.json().catch(() => null)) as AdminRow | null;
+            if (saved != null && typeof saved === 'object' && !Array.isArray(saved) && Object.keys(saved).length > 0) {
+                setSelected(saved);
+                setDraft(toDraft(resource, saved));
+            }
             await loadRows(resource, query);
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'Không lưu được');
@@ -1017,7 +1276,7 @@ export default function DictionaryAdmin() {
         const value = draft[field.key];
         // Khóa tự tăng (id) thì không sửa; khóa ghép (bảng nối) vẫn sửa được —
         // backend sẽ xoá bản ghi cũ và tạo bản ghi theo khóa mới.
-        const disabled = saving || (field.idField && !creating && !field.alwaysEditable);
+        const disabled = saving || (field.idField && !isCreating && !field.alwaysEditable);
         const id = `admin-${resource.key}-${field.key}`;
 
         if (field.type === 'checkbox') {
@@ -1041,7 +1300,9 @@ export default function DictionaryAdmin() {
         }
 
         if (field.type === 'select') {
-            const options = (field.optionsKey ? lookups[field.optionsKey] : undefined) ?? [];
+            const options = resource.key === 'entities' && field.key === 'meaningId'
+                ? meaningOptions
+                : (field.optionsKey ? lookups[field.optionsKey] : undefined) ?? [];
             return (
                 <div key={field.key} className="mb-2">
                     <label className="form-label small mb-1" htmlFor={id}>
@@ -1103,7 +1364,7 @@ export default function DictionaryAdmin() {
         );
     };
 
-    const editable = (creating || selected != null) && resource.key !== 'entity-compositions';
+    const editable = resource.key !== 'entity-compositions' && resource.key !== 'meaning-explanations';
 
     return (
         <div className="dictionary-admin">
@@ -1117,6 +1378,8 @@ export default function DictionaryAdmin() {
                                 setQuery('');
                                 setEvolutionFrom('');
                                 setEvolutionTo('');
+                                setPronunciationEvolutionFrom('');
+                                setPronunciationEvolutionTo('');
                                 setNewParentEntity('');
                                 setActiveKey(item.key);
                             }}
@@ -1170,6 +1433,47 @@ export default function DictionaryAdmin() {
                         </div>
                     )}
 
+                    {resource.key === 'pronunciation-evolutions' && (
+                        <div className="border rounded p-2 mb-2 bg-light">
+                            <div className="row g-2">
+                                <div className="col-12 col-md-6">
+                                    <label
+                                        className="form-label small mb-1"
+                                        htmlFor="admin-pronunciation-evolution-from"
+                                    >
+                                        Cách đọc gốc
+                                    </label>
+                                    <FilterSelect
+                                        id="admin-pronunciation-evolution-from"
+                                        options={lookups.pronunciations ?? []}
+                                        value={pronunciationEvolutionFrom}
+                                        placeholder="Mọi cách đọc"
+                                        remotePath="pronunciations"
+                                        remoteKey="pronunciations"
+                                        onChange={setPronunciationEvolutionFrom}
+                                    />
+                                </div>
+                                <div className="col-12 col-md-6">
+                                    <label
+                                        className="form-label small mb-1"
+                                        htmlFor="admin-pronunciation-evolution-to"
+                                    >
+                                        Cách đọc đích
+                                    </label>
+                                    <FilterSelect
+                                        id="admin-pronunciation-evolution-to"
+                                        options={lookups.pronunciations ?? []}
+                                        value={pronunciationEvolutionTo}
+                                        placeholder="Mọi cách đọc"
+                                        remotePath="pronunciations"
+                                        remoteKey="pronunciations"
+                                        onChange={setPronunciationEvolutionTo}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="d-flex flex-wrap align-items-end gap-2 mb-2">
                         {resource.key === 'structures' ? (
                             // Tab cấu tạo: ô tìm kiếm có danh sách xổ xuống để chọn nhanh một cấu tạo
@@ -1203,7 +1507,24 @@ export default function DictionaryAdmin() {
                                     onChange={value => void startCompositionParent(value)}
                                 />
                             </div>
-                        ) : resource.key !== 'entity-evolutions' ? (
+                        ) : resource.key === 'examples' ? (
+                            // Tab ví dụ: ô tìm kiếm có danh sách xổ xuống để chọn nhanh một ví dụ;
+                            // gõ một phần xâu Hán Nôm / Quốc ngữ (ở bất kỳ vị trí nào) để lọc
+                            <div className="flex-grow-1" style={{ minWidth: '16rem' }}>
+                                <label className="form-label small mb-1" htmlFor="admin-example-pick">
+                                    Tìm trong “{resource.label}”
+                                </label>
+                                <FilterSelect
+                                    id="admin-example-pick"
+                                    options={lookups.examples ?? []}
+                                    value={query}
+                                    placeholder={resource.searchPlaceholder ?? 'Nhập để tìm…'}
+                                    remotePath="examples"
+                                    remoteKey="examples"
+                                    onChange={setQuery}
+                                />
+                            </div>
+                        ) : resource.key !== 'entity-evolutions' && resource.key !== 'pronunciation-evolutions' ? (
                             <div className="flex-grow-1" style={{ minWidth: '16rem' }}>
                                 <label className="form-label small mb-1" htmlFor="admin-search">
                                     Tìm trong “{resource.label}”
@@ -1296,18 +1617,24 @@ export default function DictionaryAdmin() {
                                 ? selected
                                     ? `Cấu tạo của ${formatCell(selected.parentEntityString)}`
                                     : 'Chọn một thực thể cha'
-                                : creating
-                                    ? `Thêm ${resource.label.toLowerCase()}`
-                                    : selected
-                                        ? `Sửa ${resource.label.toLowerCase()}`
-                                        : 'Chọn một bản ghi'}
+                                : resource.key === 'meaning-explanations'
+                                    ? selected
+                                        ? `Ý nghĩa #${formatCell(selected.id)}`
+                                        : 'Thêm ý nghĩa'
+                                    : isCreating
+                                        ? `Thêm ${resource.label.toLowerCase()}`
+                                        : `Sửa ${resource.label.toLowerCase()}`}
                         </h2>
                         <p className="small text-secondary mb-3">
                             {resource.key === 'entity-compositions'
                                 ? 'Chọn thực thể con để thêm, kéo thả để đổi thứ tự, bấm ✕ để bỏ; sau đó bấm Lưu.'
-                                : editable
-                                    ? 'Sửa các trường rồi bấm Lưu. Bấm Xoá để bỏ bản ghi khỏi từ điển.'
-                                    : 'Bấm một dòng trong bảng để sửa, hoặc bấm “Thêm mới”.'}
+                                : resource.key === 'meaning-explanations'
+                                    ? selected
+                                        ? 'Thêm, sửa hay bỏ các giải nghĩa của ý nghĩa này rồi bấm Lưu nhóm giải nghĩa; có thể đổi nhóm giải nghĩa nguồn gốc ở dưới.'
+                                        : 'Chọn một ý nghĩa ở bảng bên trái để sửa, hoặc tạo ý nghĩa mới ở dưới.'
+                                    : isCreating
+                                        ? 'Điền các trường rồi bấm Lưu để thêm bản ghi mới; hoặc bấm một dòng trong bảng để sửa.'
+                                        : 'Sửa các trường rồi bấm Lưu. Bấm Xoá để bỏ bản ghi khỏi từ điển.'}
                         </p>
 
                         {resource.key === 'images' && (
@@ -1435,7 +1762,7 @@ export default function DictionaryAdmin() {
                                     <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>
                                         {saving ? 'Đang lưu…' : 'Lưu'}
                                     </button>
-                                    {!creating && selected != null && (
+                                    {!isCreating && selected != null && (
                                         <button
                                             type="button"
                                             className="btn btn-sm btn-outline-danger"
@@ -1456,10 +1783,151 @@ export default function DictionaryAdmin() {
                                         }}
                                         disabled={saving}
                                     >
-                                        Bỏ chọn
+                                        {isCreating ? 'Làm mới biểu mẫu' : 'Bỏ chọn'}
                                     </button>
                                 </div>
                             </form>
+                        )}
+
+                        {resource.key === 'meaning-explanations' && selected == null && (
+                            <div className="border rounded p-3">
+                                <h3 className="h6 mb-1">Tạo ý nghĩa mới</h3>
+                                <p className="small text-secondary mb-2">
+                                    Mã ý nghĩa được cấp tự động. Có thể chọn sẵn nhóm giải nghĩa nguồn gốc.
+                                </p>
+                                <label className="form-label small mb-1" htmlFor="admin-meaning-new-origin">
+                                    Ý nghĩa nguồn gốc
+                                </label>
+                                <FilterSelect
+                                    id="admin-meaning-new-origin"
+                                    options={lookups.meanings ?? []}
+                                    value={newMeaningOrigin}
+                                    disabled={creatingMeaning}
+                                    placeholder="Không có"
+                                    remotePath="meanings"
+                                    remoteKey="meanings"
+                                    onChange={setNewMeaningOrigin}
+                                />
+                                <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary"
+                                        onClick={() => void createMeaning()}
+                                        disabled={creatingMeaning}
+                                    >
+                                        {creatingMeaning ? 'Đang tạo…' : 'Tạo ý nghĩa'}
+                                    </button>
+                                    {meaningSaveStatus && (
+                                        <span
+                                            className={`small ${
+                                                meaningSaveFailed ? 'text-danger' : 'text-success'
+                                            }`}
+                                        >
+                                            {meaningSaveStatus}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {resource.key === 'meaning-explanations' && selected != null && (
+                            <div className="mt-3">
+                                <h3 className="h6 mb-1">Các giải nghĩa của nhóm</h3>
+                                <p className="small text-secondary mb-2">
+                                    Ý nghĩa #{(selected.meaningId ?? selected.id) == null ? '?' : formatCell(selected.meaningId ?? selected.id)}:
+                                    thêm giải nghĩa đã có, bấm ✕ để bỏ khỏi nhóm, sau đó bấm Lưu nhóm
+                                    giải nghĩa.
+                                </p>
+                                <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-danger"
+                                        onClick={() => void deleteMeaning()}
+                                        disabled={deletingMeaning || meaningExplanationsSaving}
+                                    >
+                                        {deletingMeaning ? 'Đang xoá…' : 'Xoá ý nghĩa'}
+                                    </button>
+                                    {meaningSaveStatus && (
+                                        <span
+                                            className={`small ${
+                                                meaningSaveFailed ? 'text-danger' : 'text-success'
+                                            }`}
+                                        >
+                                            {meaningSaveStatus}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {meaningExplanationsLoading ? (
+                                    <span className="small text-secondary">Đang tải…</span>
+                                ) : meaningExplanations.length === 0 ? (
+                                    <p className="small text-secondary mb-2">Nhóm này chưa có giải nghĩa nào.</p>
+                                ) : (
+                                    <ol className="example-words">
+                                        {meaningExplanations.map((item, index) => (
+                                            <li key={`${item.explanationId}-${index}`} className="example-words__item">
+                                                <span className="example-words__order">{index + 1}.</span>
+                                                <span className="example-words__label" title={item.description}>
+                                                    <span className="text-secondary me-1">
+                                                        #{item.explanationId}
+                                                    </span>
+                                                    {item.description || '—'}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-link text-danger p-0 ms-auto"
+                                                    title="Bỏ khỏi nhóm giải nghĩa"
+                                                    onClick={() => removeMeaningExplanation(index)}
+                                                >
+                                                    ✕
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+
+                                <div className="mt-2">
+                                    <FilterSelect
+                                        id="admin-meaning-explanation-add"
+                                        options={lookups.explanations ?? []}
+                                        value={newExplanationId}
+                                        disabled={meaningExplanationsSaving}
+                                        placeholder="Chọn giải nghĩa để thêm"
+                                        remotePath="explanations"
+                                        remoteKey="explanations"
+                                        onChange={setNewExplanationId}
+                                    />
+                                </div>
+
+                                <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-secondary"
+                                        onClick={() => void addMeaningExplanation()}
+                                        disabled={!newExplanationId || meaningExplanationsSaving}
+                                    >
+                                        + Thêm giải nghĩa
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary"
+                                        onClick={() => void saveMeaningExplanations()}
+                                        disabled={meaningExplanationsSaving}
+                                    >
+                                        {meaningExplanationsSaving ? 'Đang lưu…' : 'Lưu nhóm giải nghĩa'}
+                                    </button>
+                                    {meaningExplanationsStatus && (
+                                        <span
+                                            className={`small ${
+                                                meaningExplanationsFailed ? 'text-danger' : 'text-success'
+                                            }`}
+                                        >
+                                            {meaningExplanationsStatus}
+                                        </span>
+                                    )}
+                                </div>
+
+                            </div>
                         )}
 
                         {resource.key === 'meaning-explanations' && selected != null && (
@@ -1467,7 +1935,10 @@ export default function DictionaryAdmin() {
                                 <h3 className="h6 mb-1">Quan hệ gốc</h3>
                                 <p className="small text-secondary mb-2">
                                     Chọn một nhóm giải nghĩa khác làm nguồn gốc cho nhóm này
-                                    {selected.meaningId != null ? ` (#${selected.meaningId})` : ''}.
+                                    {(selected.meaningId ?? selected.id) != null
+                                        ? ` (#${selected.meaningId ?? selected.id})`
+                                        : ''}
+                                    .
                                 </p>
                                 <FilterSelect
                                     id="admin-meaning-origin"
@@ -1551,12 +2022,12 @@ export default function DictionaryAdmin() {
                                 <div className="mt-2">
                                     <FilterSelect
                                         id="admin-example-word-add"
-                                        options={lookups.entities ?? []}
+                                        options={lookups.entitiesWithMeaning ?? lookups.entities ?? []}
                                         value={newWordEntity}
                                         disabled={wordsSaving}
                                         placeholder="Chọn thực thể để thêm"
                                         remotePath="entities"
-                                        remoteKey="entities"
+                                        remoteKey="entitiesWithMeaning"
                                         onChange={setNewWordEntity}
                                     />
                                 </div>

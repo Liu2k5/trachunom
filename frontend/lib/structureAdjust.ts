@@ -5,6 +5,7 @@ import {
     VERTICAL_OPERATORS,
     WRAP_OPERATORS,
 } from '@/lib/ids';
+import { ADJUSTMENTS } from '@/lib/glyphMetrics';
 import { shapeFromIds } from '@/lib/shape';
 import type { ShapeNodeData } from '@/lib/shape';
 
@@ -270,9 +271,52 @@ export function collectWrapOperandCharacters(
 }
 
 /**
+ * Cặp (cấu tạo bao ngoài, cấu tạo của bộ bao) có thuộc trường hợp được tái cấu
+ * trúc trong `adjustShapeTokens` hay không.
+ */
+function canRestructure(outerOperator: string, firstOperator: string): boolean {
+    switch (outerOperator) {
+        case '⿺':
+            return firstOperator === '⿰' || firstOperator === '⿱' || firstOperator === '⿺';
+        case '⿹':
+            return firstOperator === '⿰' || firstOperator === '⿱' || firstOperator === '⿹';
+        case '⿸':
+            return firstOperator === '⿰' || firstOperator === '⿱';
+        case '⿽':
+            return firstOperator === '⿱' || firstOperator === '⿰';
+        case '⿴':
+            return firstOperator === '⿰' || firstOperator === '⿱';
+        case '⿵':
+            return firstOperator === '⿱';
+        case '⿷':
+            return firstOperator === '⿰';
+        case '⿶':
+            return firstOperator === '⿱' || firstOperator === '⿺';
+        case '⿼':
+            return firstOperator === '⿰';
+        default:
+            return false;
+    }
+}
+
+/** Chữ có dòng điều chỉnh ghép khi nằm ở vị trí bộ bao của cấu tạo bao hay không. */
+function hasWrapAdjustment(character: string, operator: string): boolean {
+    return ADJUSTMENTS.some(
+        row =>
+            row.glyph === character &&
+            row.structureType.includes(operator) &&
+            (row.index === 0 || row.index === -1),
+    );
+}
+
+/**
  * Thay toán hạng đầu (là một chữ đơn) của cấu tạo bao bằng cấu tạo con của chính
  * chữ đó, dùng IDS đã tra sẵn. Nhờ vậy `adjustShapeTokens` nhìn được một tầng
  * sâu hơn mà backend vẫn trả IDS gốc.
+ *
+ * Chỉ mở rộng khi thật sự cần cho việc tái cấu trúc: bộ bao đã có dòng điều
+ * chỉnh ghép riêng (ví dụ 虍 → 虎 trong ⿸…) thì giữ nguyên chữ để vẽ bằng chính
+ * glyph đó, không tách theo IDS của nó (tránh hiện các bộ rời như ⺊/七).
  */
 export function expandWrapOperands(
     node: ShapeNodeData,
@@ -288,14 +332,19 @@ export function expandWrapOperands(
     }
     const wrap = node.operator != null && WRAP_OPERATORS.includes(node.operator);
     const mapped = children.map((child, index) => {
-        const prepared = wrap && index === 0 ? expandWrapOperand(child, idsByCharacter) : child;
+        const prepared =
+            wrap && index === 0 ? expandWrapOperand(child, idsByCharacter, node.operator ?? '') : child;
         return expandWrapOperands(prepared, idsByCharacter, depth + 1);
     });
     return { ...node, children: mapped };
 }
 
-/** Mở rộng một toán hạng nếu nó là chữ đơn có IDS chi tiết. */
-function expandWrapOperand(node: ShapeNodeData, idsByCharacter: Map<string, string>): ShapeNodeData {
+/** Mở rộng một toán hạng nếu nó là chữ đơn có IDS chi tiết và cần cho tái cấu trúc. */
+function expandWrapOperand(
+    node: ShapeNodeData,
+    idsByCharacter: Map<string, string>,
+    outerOperator: string,
+): ShapeNodeData {
     if (node.substituted) {
         return node;
     }
@@ -306,12 +355,22 @@ function expandWrapOperand(node: ShapeNodeData, idsByCharacter: Map<string, stri
     if (isPlaceholderCharacter(character)) {
         return node;
     }
+    // Bộ bao có bảng điều chỉnh ghép riêng: dùng glyph (hoặc chữ thay thế) như
+    // thiết kế, không tách nhỏ theo IDS của chính nó
+    if (hasWrapAdjustment(character, outerOperator)) {
+        return node;
+    }
     const ids = idsByCharacter.get(character);
     if (!ids) {
         return node;
     }
     const built = shapeFromIds(ids);
     if (!built || built.character === character || (built.children ?? []).length === 0) {
+        return node;
+    }
+    // Chỉ mở rộng khi cấu trúc của chữ này thực sự tạo ra một trường hợp tái
+    // cấu trúc cho cấu tạo bao ngoài
+    if (!built.operator || !canRestructure(outerOperator, built.operator)) {
         return node;
     }
     return built;

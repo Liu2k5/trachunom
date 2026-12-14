@@ -126,6 +126,7 @@ export const ADMIN_RESOURCES: AdminResource[] = [
     {
         key: 'examples',
         label: 'Ví dụ',
+        searchPlaceholder: 'Gõ một phần xâu Hán Nôm / Quốc ngữ, ví dụ: thầy lang',
         fields: [
             { key: 'id', label: 'ID', type: 'number', idField: true },
             { key: 'sourceId', label: 'Nguồn', type: 'select', optionsKey: 'sources' },
@@ -168,7 +169,7 @@ export const ADMIN_RESOURCES: AdminResource[] = [
             { key: 'fromPronunciationId', label: 'Cách đọc gốc', type: 'select', optionsKey: 'pronunciations' },
             { key: 'toPronunciationId', label: 'Cách đọc đích', type: 'select', optionsKey: 'pronunciations' },
         ],
-        columns: ['fromPronunciationId', 'toPronunciationId', 'fromPronunciationString', 'toPronunciationString'],
+        columns: ['fromPronunciationString', 'toPronunciationString'],
     },
     {
         key: 'quoc-ngus',
@@ -180,25 +181,13 @@ export const ADMIN_RESOURCES: AdminResource[] = [
         columns: ['id', 'description'],
     },
     {
-        key: 'meanings',
-        label: 'Ý nghĩa',
-        searchPlaceholder: 'Ví dụ: to, lớn',
-        fields: [
-            { key: 'id', label: 'ID', type: 'number', idField: true },
-            { key: 'originId', label: 'Ý nghĩa nguồn gốc', type: 'select', optionsKey: 'meanings' },
-        ],
-        columns: ['id', 'explanationsString'],
-    },
-    {
         key: 'meaning-explanations',
-        label: 'Nhóm giải nghĩa',
-        hint: 'Gắn một giải nghĩa vào một ý nghĩa.',
-        idFields: ['meaningId', 'explanationId'],
-        fields: [
-            { key: 'meaningId', label: 'Ý nghĩa', type: 'select', optionsKey: 'meanings' },
-            { key: 'explanationId', label: 'Giải nghĩa', type: 'select', optionsKey: 'explanations' },
-        ],
-        columns: ['meaningId', 'explanationId'],
+        label: 'Ý nghĩa',
+        hint: 'Bảng bên trái liệt kê các ý nghĩa; chọn một dòng để thêm, sửa hay bỏ các giải nghĩa của nhóm đó. Chưa chọn dòng nào thì biểu mẫu tạo ý nghĩa mới hiện sẵn.',
+        searchPlaceholder: 'Ví dụ: to, lớn, 阿 hoặc id 1029',
+        idFields: ['id'],
+        fields: [],
+        columns: ['id', 'charactersString', 'explanationsString'],
     },
     {
         key: 'explanations',
@@ -215,7 +204,14 @@ export const ADMIN_RESOURCES: AdminResource[] = [
 export type AdminRow = Record<string, unknown>;
 
 /** Lựa chọn cho ô chọn trong biểu mẫu. */
-export type AdminOption = { id: string; label: string };
+export type AdminOption = {
+    id: string;
+    label: string;
+    /** Phần mô tả (giải nghĩa) còn trống — được xếp lên đầu danh sách. */
+    empty?: boolean;
+    /** Xâu dùng để so khớp khi gõ (nếu khác nhãn hiển thị, ví dụ chỉ gồm id và âm đọc). */
+    search?: string;
+};
 
 export type AdminLookups = Record<string, AdminOption[]>;
 
@@ -241,8 +237,32 @@ export function optionFromRow(optionsKey: string, row: AdminRow): AdminOption | 
     }
     const text = (value: unknown) => (value == null ? '' : String(value));
     switch (optionsKey) {
-        case 'entities':
-            return { id: String(id), label: `${id} · ${text(row.hnomString)} ${text(row.qnguString)}`.trim() };
+        case 'entities': {
+            const head = `${id} · ${text(row.hnomString)} ${text(row.qnguString)}`.trim();
+            return {
+                id: String(id),
+                label: head,
+                empty: text(row.explanationsString).trim() === '',
+                search: head,
+            };
+        }
+        case 'entitiesWithMeaning': {
+            // Nhãn kèm giải nghĩa ngắn để phân biệt các thực thể cùng cách đọc;
+            // khi gõ chỉ so khớp id và âm đọc (head), không so khớp phần giải nghĩa
+            const rawExplanation = text(row.explanationsString).replace(/\s+/g, ' ').trim();
+            const explanation = rawExplanation
+                // Bỏ dấu " ..." mà backend thêm khi có nhiều giải nghĩa
+                .replace(/\s*\.\.\.$/, '')
+                .trim();
+            const short = explanation.length > 60 ? `${explanation.slice(0, 60)}…` : explanation;
+            const head = `${id} · ${text(row.hnomString)} ${text(row.qnguString)}`.trim();
+            return {
+                id: String(id),
+                label: short ? `${head} — ${short}` : head,
+                empty: rawExplanation === '',
+                search: head,
+            };
+        }
         case 'structures': {
             // `characterWithPronunciationsString` đã bắt đầu bằng id ("191 繄 ê"),
             // bỏ phần đó đi để nhãn không lặp số
@@ -251,10 +271,22 @@ export function optionFromRow(optionsKey: string, row: AdminRow): AdminOption | 
             const detail = (reading || character).replace(/^\d+\s*/, '').trim() || character;
             return { id: String(id), label: detail ? `${id} · ${detail}` : String(id) };
         }
-        case 'pronunciations':
-            return { id: String(id), label: `${id} · ${text(row.pronunciationString)}`.trim() };
-        case 'meanings':
-            return { id: String(id), label: `${id} · ${text(row.explanationsString)}`.trim() };
+        case 'pronunciations': {
+            // Kèm các chữ Hán Nôm đã được xác định với cách đọc này: "1044 · bông — 𱽐 葻"
+            const reading = text(row.pronunciationString).trim();
+            let characters = text(row.characterWithPronunciationsString).trim();
+            if (reading && characters.startsWith(reading)) {
+                characters = characters.slice(reading.length).trim();
+            }            characters = Array.from(new Set(characters.split(/\s+/).filter(Boolean))).join(' ');            const head = `${id} · ${reading}`.trim();
+            return { id: String(id), label: characters ? `${head} — ${characters}` : head };
+        }
+        case 'meanings': {
+            // "id - chữ Hán Nôm - giải nghĩa", bỏ phần trống
+            const characters = text(row.charactersString).trim();
+            const explanation = text(row.explanationsString).replace(/\s+/g, ' ').trim();
+            const label = [String(id), characters, explanation].filter(part => part !== '').join(' - ');
+            return { id: String(id), label, empty: explanation === '' };
+        }
         case 'quocNgus':
             return { id: String(id), label: text(row.description) || String(id) };
         case 'explanations':

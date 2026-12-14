@@ -24,7 +24,7 @@ export const ADJUSTMENTS: GlyphDictionary[] = [
     // Font mặc định của mỗi hệ điều hành vẽ bộ thủ ở vị trí khác nhau trong ô vuông,
     // nên các chữ ghép cần chỉnh lại để không bị lệch (ví dụ 礼 thay cho 礻).
     { glyph: '亻', structureType: '⿰', index: 0, substitute: '似', scaleX: 2.5, scaleY: 1, rightMove: 0.35, bottomMove: 0, blankStartX: 0.65, blankStartY: 0.05, blankEndX: 1.1, blankEndY: 1.1 },
-    { glyph: '扌', structureType: '⿰', index: 0, substitute: '把', scaleX:   2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.6, blankStartY: 0, blankEndX: 1.1, blankEndY: 1.1 },
+    { glyph: '扌', structureType: '⿰', index: 0, substitute: '把', scaleX:   2, scaleY: 1, rightMove: 0.33, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.1, blankEndY: 1.1 },
     { glyph: '礻', structureType: '⿰', index: 0, substitute: '礼', scaleX: 2.5,scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.75, blankEndY: 1.1 },
     { glyph: '衤', structureType: '⿰', index: 0, substitute: '补', scaleX:   2, scaleY: 1, rightMove: 0.20, bottomMove: 0, blankStartX: 0.75, blankStartY: 0, blankEndX: 1.1, blankEndY: 1 },
     { glyph: '氵', structureType: '⿰', index: 0, substitute: '泪', scaleX:   2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.6, blankStartY: 0, blankEndX: 1, blankEndY: 1 },

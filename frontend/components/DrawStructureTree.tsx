@@ -25,6 +25,7 @@ import {
     isShapePlaceholder,
 } from '@/lib/shape';
 import type { ShapeNodeData } from '@/lib/shape';
+import { findStructureMetrics } from '@/lib/structureMetrics';
 
 /** Số lượt mở rộng bộ lá tối đa (mỗi lượt tra thêm một tầng cấu tạo). */
 const MAX_EXPAND_ROUNDS = 6;
@@ -74,6 +75,22 @@ async function loadCharacterIds(codepoints: number[]): Promise<Map<string, strin
     return result;
 }
 
+/**
+ * Ô ngoài danh nghĩa của bộ bao trong cấu tạo bao: theo bảng metrics (width /
+ * height mặc định 1), KHÔNG theo kích thước suy từ IDS của chính chữ đó.
+ *
+ * Ví dụ 虍 có IDS ⿸⿱⺊②七 nên kích thước suy từ IDS là 1.5×2, nhưng khi làm bộ
+ * bao của ⿸ thì ô ngoài của nó là 1×1; innerWidth / innerHeight (0.8 × 0.45)
+ * là tính theo ô 1×1 đó.
+ */
+function wrapOuterSize(character: string | undefined, measured: IdsSize): IdsSize {
+    if (!character) {
+        return measured;
+    }
+    const metrics = findStructureMetrics(character);
+    return { width: metrics?.width ?? 1, height: metrics?.height ?? 1 };
+}
+
 /** Kích thước (em) của một mắt, dùng để chia ô cho các bộ con. */
 function measureNode(node: ShapeNodeData): IdsSize {
     // Mắt đã thay bằng chữ có thật và chữ đó có kích thước riêng trong bảng metrics
@@ -93,7 +110,7 @@ function measureNode(node: ShapeNodeData): IdsSize {
     const operator = node.operator ?? '';
 
     if (WRAP_OPERATORS.includes(operator)) {
-        const wrapperSize = sizes[0];
+        const wrapperSize = wrapOuterSize(children[0]?.character, sizes[0]);
         const inner = sizes[1] ?? wrapperSize;
         const inside = innerSizeFor(children[0]?.character, wrapperSize);
         return {
@@ -120,7 +137,9 @@ function placeChildren(node: ShapeNodeData, box: IdsSize): Placement[] {
     const operator = node.operator ?? '';
 
     if (WRAP_OPERATORS.includes(operator) && children.length > 0) {
-        const wrapperSize = sizes[0];
+        // Tỉ lệ ô trong tính theo kích thước danh nghĩa của bộ bao (metrics),
+        // không theo kích thước suy từ IDS của nó
+        const wrapperSize = wrapOuterSize(children[0].character, sizes[0]);
         const inside = innerSizeFor(children[0].character, wrapperSize);
         const innerWidthRatio = wrapperSize.width > 0 ? inside.width / wrapperSize.width : 0.5;
         const innerHeightRatio = wrapperSize.height > 0 ? inside.height / wrapperSize.height : 0.5;
