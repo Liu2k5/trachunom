@@ -29,7 +29,6 @@ import com.liu.trachunom.entity.entity.EntityEvolutionId;
 import com.liu.trachunom.entity.entity.EntityX;
 import com.liu.trachunom.entity.evidence.Image;
 import com.liu.trachunom.entity.evidence.Mark;
-import com.liu.trachunom.entity.evidence.MarkId;
 import com.liu.trachunom.entity.evidence.Source;
 import com.liu.trachunom.entity.example.Example;
 import com.liu.trachunom.entity.example.ExampleWord;
@@ -378,16 +377,30 @@ public class AdminApi {
 
     @PostMapping("/marks")
     public MarkDto createMark(@RequestBody MarkDto dto) {
+        if (dto != null) {
+            dto.setId(null);
+        }
         return saveMark(dto);
     }
 
-    /** Sửa toạ độ vùng đánh dấu của một cặp (ảnh, thực thể). */
-    @PutMapping("/marks/{imageId}/{entityId}")
-    public MarkDto updateMark(@PathVariable("imageId") Long imageId,
-                              @PathVariable("entityId") Long entityId,
-                              @RequestBody MarkDto dto) {
-        dto.setImageId(imageId);
-        dto.setEntityId(entityId);
+    /** Sửa toạ độ (hoặc đổi chữ) của một vùng đánh dấu đã có. */
+    @PutMapping("/marks/{id}")
+    public MarkDto updateMark(@PathVariable("id") Long id, @RequestBody MarkDto dto) {
+        Mark existing = markService.findById(id);
+        if (existing == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Không tìm thấy vùng đánh dấu " + id);
+        }
+        if (dto == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu dữ liệu vùng đánh dấu");
+        }
+        dto.setId(id);
+        if (dto.getImageId() == null && existing.getImage() != null) {
+            dto.setImageId(existing.getImage().getId());
+        }
+        if (dto.getEntityId() == null && existing.getEntity() != null) {
+            dto.setEntityId(existing.getEntity().getId());
+        }
         return saveMark(dto);
     }
 
@@ -414,14 +427,14 @@ public class AdminApi {
         return entityMapper.toMarkDto(saved);
     }
 
-    @DeleteMapping("/marks/{imageId}/{entityId}")
-    public void deleteMark(@PathVariable("imageId") Long imageId,
-                           @PathVariable("entityId") Long entityId) {
-        markService.deleteById(MarkId.builder()
-                .imageId(imageId)
-                .entityId(entityId)
-                .build());
-        imageCropService.deleteCrop(imageId, entityId);
+    @DeleteMapping("/marks/{id}")
+    public void deleteMark(@PathVariable("id") Long id) {
+        Mark mark = markService.findById(id);
+        if (mark == null) {
+            return;
+        }
+        imageCropService.deleteCrop(mark);
+        markService.deleteById(id);
     }
 
     // ------------------------------------------------------------------ ký tự

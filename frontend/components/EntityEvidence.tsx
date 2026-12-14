@@ -45,10 +45,19 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
         : undefined;
 
     const sourceName = item.sourceNameQngu || item.sourceNameHnom;
-    const mediaHref =
-        item.imageId != null
-            ? `/media?image=${item.imageId}${item.entityId != null ? `&entity=${item.entityId}` : ''}`
-            : undefined;
+    // Một chữ có thể có nhiều vùng trên cùng một ảnh: đường dẫn mang cả mã vùng
+    // để trang /media làm nổi đúng vùng đang xem.
+    const mediaParams = new URLSearchParams();
+    if (item.imageId != null) {
+        mediaParams.set('image', String(item.imageId));
+    }
+    if (item.entityId != null) {
+        mediaParams.set('entity', String(item.entityId));
+    }
+    if (item.markId != null) {
+        mediaParams.set('mark', String(item.markId));
+    }
+    const mediaHref = item.imageId != null ? `/media?${mediaParams.toString()}` : undefined;
 
     const frame = (
         <span className="entity-evidence__stage">

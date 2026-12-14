@@ -2,7 +2,6 @@ package com.liu.trachunom.endpoint.admin;
 
 import com.liu.trachunom.dto.MarkDto;
 import com.liu.trachunom.entity.evidence.Mark;
-import com.liu.trachunom.entity.evidence.MarkId;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.evidence.MarkService;
 import jakarta.annotation.security.RolesAllowed;
@@ -25,11 +24,7 @@ public class MarkEndpoint {
         return entityMapper.toMarkDto(markService.save(mark));
     }
 
-    public void delete(Long imageId, Long entityId) {
-        MarkId markId = MarkId.builder()
-                .imageId(imageId)
-                .entityId(entityId)
-                .build();
+    public void delete(Long markId) {
         markService.deleteById(markId);
     }
 

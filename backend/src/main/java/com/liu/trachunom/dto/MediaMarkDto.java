@@ -4,6 +4,7 @@ package com.liu.trachunom.dto;
  * Một vùng đánh dấu chữ trên ảnh gốc, dùng cho trang xem ảnh {@code /media}.
  */
 public record MediaMarkDto(
+        Long id,
         Long entityId,
         String entityString,
         Integer x,

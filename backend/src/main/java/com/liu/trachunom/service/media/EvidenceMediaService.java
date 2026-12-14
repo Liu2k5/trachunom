@@ -124,7 +124,7 @@ public class EvidenceMediaService {
             if (mark == null || mark.getId() == null) {
                 continue;
             }
-            cropService.deleteCrop(imageId, mark.getId().getEntityId());
+            cropService.deleteCrop(mark);
             markService.deleteById(mark.getId());
         }
         String key = MediaStorageService.keyOf(StorageBucket.ORIGIN, image.getLink());

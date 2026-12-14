@@ -10,6 +10,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class MarkDto {
+    /** Khóa của vùng đánh dấu (null khi thêm mới). */
+    private Long id;
     private Long imageId;
     private Long entityId;
 

@@ -944,8 +944,9 @@ public class EntityMapper {
         }
         return MarkDto
                 .builder()
-                .imageId(mark.getId() != null ? mark.getId().getImageId() : null)
-                .entityId(mark.getId() != null ? mark.getId().getEntityId() : null)
+                .id(mark.getId())
+                .imageId(mark.getImage() != null ? mark.getImage().getId() : null)
+                .entityId(mark.getEntity() != null ? mark.getEntity().getId() : null)
                 .x(mark.getX())
                 .y(mark.getY())
                 .width(mark.getWidth())
@@ -963,14 +964,10 @@ public class EntityMapper {
         if (markDto == null) {
             return null;
         }
-        MarkId markId = MarkId.builder()
-                .imageId(markDto.getImageId())
-                .entityId(markDto.getEntityId())
-                .build();
         Image image = markDto.getImageId() != null ? imageService.findById(markDto.getImageId()) : null;
         EntityX entity = markDto.getEntityId() != null ? entityService.findById(markDto.getEntityId()) : null;
         return Mark.builder()
-                .id(markId)
+                .id(markDto.getId())
                 .image(image)
                 .entity(entity)
                 .x(markDto.getX())

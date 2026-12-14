@@ -15,16 +15,19 @@ import lombok.Builder;
 @AllArgsConstructor
 @Builder
 public class Mark {
-    @EmbeddedId
-    private MarkId id;
+    /**
+     * Khóa riêng của vùng đánh dấu: cùng một chữ có thể xuất hiện ở nhiều vị
+     * trí trên cùng một ảnh nên (ảnh, thực thể) không còn là duy nhất.
+     */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    @MapsId("imageId")
     @ManyToOne
     @JoinColumn(name = "image_id")
     private Image image;
 
-    @MapsId("entityId")
-    @OneToOne
+    @ManyToOne
     @JoinColumn(name = "entity_id")
     private EntityX entity;
 

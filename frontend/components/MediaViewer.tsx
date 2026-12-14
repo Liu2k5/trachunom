@@ -12,7 +12,16 @@ type NaturalSize = { width: number; height: number };
  * khoanh các vùng đã đánh dấu và làm nổi vùng của thực thể đang xem, kèm bảng
  * toạ độ để đối chiếu.
  */
-export default function MediaViewer({ imageId, entityId }: { imageId?: string; entityId?: string }) {
+export default function MediaViewer({
+    imageId,
+    entityId,
+    markId,
+}: {
+    imageId?: string;
+    entityId?: string;
+    /** Mã vùng đánh dấu cần làm nổi (khi một chữ có nhiều vùng trên cùng ảnh). */
+    markId?: string;
+}) {
     const [image, setImage] = useState<MediaImage | null>(null);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
@@ -65,7 +74,11 @@ export default function MediaViewer({ imageId, entityId }: { imageId?: string; e
     }, [image?.link]);
 
     const marks = (image?.marks ?? []).filter((mark): mark is MediaMark => mark != null);
-    const activeMark = marks.find(mark => entityId != null && String(mark.entityId) === entityId);
+    // Ưu tiên đúng vùng được bấm từ trang thực thể, sau đó mới tới vùng đầu tiên
+    // của thực thể đó (trường hợp một chữ có nhiều vùng trên ảnh).
+    const activeMark =
+        marks.find(mark => markId != null && String(mark.id) === markId) ??
+        marks.find(mark => entityId != null && String(mark.entityId) === entityId);
     const visibleMarks = showAll ? marks : marks.filter(mark => mark === activeMark);
 
     const hasNatural = natural != null && natural.width > 0 && natural.height > 0;
@@ -258,7 +271,7 @@ export default function MediaViewer({ imageId, entityId }: { imageId?: string; e
                                                         <td className="text-nowrap">
                                                             {mark.entityId != null ? (
                                                                 <Link
-                                                                    href={`/media?image=${image.id}&entity=${mark.entityId}`}
+                                                                    href={`/media?image=${image.id}&entity=${mark.entityId}&mark=${mark.id}`}
                                                                 >
                                                                     {mark.entityString || `#${mark.entityId}`}
                                                                 </Link>

@@ -1,6 +1,5 @@
 package com.liu.trachunom.service.evidence;
 import com.liu.trachunom.entity.evidence.Mark;
-import com.liu.trachunom.entity.evidence.MarkId;
 import com.liu.trachunom.repository.MarkRepository;
 // Hilla (đã tắt): import com.vaadin.hilla.crud.ListRepositoryService;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +16,7 @@ import java.util.List;
 // Hilla (đã tắt): public class MarkService extends ListRepositoryService<Mark, MarkId, MarkRepository> {
 public class MarkService {
     private final MarkRepository markRepository;
-    public Mark findById(MarkId id) {
+    public Mark findById(Long id) {
         return markRepository.findById(id).orElse(null);
     }
     public List<Mark> findAll() {
@@ -28,14 +27,18 @@ public class MarkService {
         return markRepository.save(mark);
     }
     @Transactional
-    public void deleteById(MarkId id) {
+    public void deleteById(Long id) {
         markRepository.deleteById(id);
     }
-    public boolean existsById(MarkId id) {
+    public boolean existsById(Long id) {
         return markRepository.existsById(id);
     }
     public List<Mark> findByImageId(Long imageId) { return markRepository.findByImage_Id(imageId); }
 
     public List<Mark> findByEntityId(Long entityId) { return markRepository.findByEntity_Id(entityId);
+    }
+
+    public List<Mark> findByImageAndEntity(Long imageId, Long entityId) {
+        return markRepository.findByImage_IdAndEntity_Id(imageId, entityId);
     }
 }

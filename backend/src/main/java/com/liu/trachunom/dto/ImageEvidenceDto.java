@@ -5,6 +5,8 @@ package com.liu.trachunom.dto;
  * cắt và thông tin nguồn tư liệu để hiển thị ở trang chi tiết.
  */
 public record ImageEvidenceDto(
+        /** Khóa vùng đánh dấu (một chữ có thể có nhiều vùng trên cùng một ảnh). */
+        Long markId,
         Long imageId,
         Long entityId,
         String link,

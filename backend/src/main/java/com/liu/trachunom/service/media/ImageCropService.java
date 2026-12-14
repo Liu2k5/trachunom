@@ -28,9 +28,11 @@ public class ImageCropService {
 
     private final MediaStorageService storage;
 
-    /** Khóa của ảnh cắt ứng với một cặp (ảnh, thực thể). */
-    public static String cropKey(Long imageId, Long entityId) {
-        return CROP_PREFIX + imageId + "-" + entityId + ".png";
+    /** Khóa của ảnh cắt ứng với một vùng đánh dấu (mỗi vùng một ảnh riêng). */
+    public static String cropKey(Mark mark) {
+        Long imageId = mark.getImage() == null ? null : mark.getImage().getId();
+        Long entityId = mark.getEntity() == null ? null : mark.getEntity().getId();
+        return CROP_PREFIX + imageId + "-" + entityId + "-" + mark.getId() + ".png";
     }
 
     /**
@@ -39,7 +41,7 @@ public class ImageCropService {
      */
     public String cropAndUpload(Image image, Mark mark) {
         if (image == null || image.getId() == null || mark == null
-                || mark.getId() == null || mark.getId().getEntityId() == null) {
+                || mark.getId() == null) {
             return null;
         }
         try {
@@ -67,24 +69,33 @@ public class ImageCropService {
             BufferedImage crop = source.getSubimage(x, y, width, height);
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             ImageIO.write(crop, "png", output);
-            return storage.upload(
-                    StorageBucket.CROPPED,
-                    cropKey(image.getId(), mark.getId().getEntityId()),
-                    output.toByteArray(),
-                    "image/png");
+            String key = cropKey(mark);
+            String link = storage.upload(StorageBucket.CROPPED, key, output.toByteArray(), "image/png");
+            // Dọn ảnh cắt cũ nếu tên tệp đã đổi (ví dụ dữ liệu từ trước khi đổi cách đặt khóa)
+            String previous = MediaStorageService.keyOf(StorageBucket.CROPPED, mark.getCropLink());
+            if (previous != null && !previous.equals(key)) {
+                storage.delete(StorageBucket.CROPPED, previous);
+            }
+            return link;
         } catch (Exception cause) {
-            log.warn("Không cắt được vùng đánh dấu của ảnh {} cho thực thể {}: {}",
-                    image.getId(), mark.getId().getEntityId(), cause.getMessage());
+            log.warn("Không cắt được vùng đánh dấu {} của ảnh {}: {}",
+                    mark.getId(), image.getId(), cause.getMessage());
             return null;
         }
     }
 
-    /** Xoá ảnh cắt của một cặp (ảnh, thực thể). */
-    public void deleteCrop(Long imageId, Long entityId) {
-        if (imageId == null || entityId == null) {
+    /** Xoá ảnh cắt của một vùng đánh dấu. */
+    public void deleteCrop(Mark mark) {
+        if (mark == null) {
             return;
         }
-        storage.delete(StorageBucket.CROPPED, cropKey(imageId, entityId));
+        String key = MediaStorageService.keyOf(StorageBucket.CROPPED, mark.getCropLink());
+        if (key == null && mark.getId() != null) {
+            key = cropKey(mark);
+        }
+        if (key != null) {
+            storage.delete(StorageBucket.CROPPED, key);
+        }
     }
 
     /** Đọc ảnh gốc: từ kho R2 nếu là ảnh do ứng dụng tải lên, ngược lại tải qua HTTP. */

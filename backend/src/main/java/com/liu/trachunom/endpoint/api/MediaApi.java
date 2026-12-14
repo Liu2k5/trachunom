@@ -71,16 +71,17 @@ public class MediaApi {
         Source source = image.getSource();
         List<MediaMarkDto> marks = markService.findByImageId(id).stream()
                 .filter(Objects::nonNull)
-                .filter(mark -> mark.getId() != null && mark.getId().getEntityId() != null)
+                .filter(mark -> mark.getId() != null && mark.getEntity() != null)
                 .sorted(Comparator
                         .comparing((Mark mark) -> mark.getY() == null ? 0 : mark.getY())
                         .thenComparing(mark -> mark.getX() == null ? 0 : mark.getX()))
                 .map(mark -> {
-                    Long entityId = mark.getId().getEntityId();
+                    Long entityId = mark.getEntity().getId();
                     String qngu = entityService.getQnguStringById(entityId);
                     String hnom = entityService.getHnomStringById(entityId);
                     String label = ((hnom == null ? "" : hnom) + " " + (qngu == null ? "" : qngu)).trim();
                     return new MediaMarkDto(
+                            mark.getId(),
                             entityId,
                             label.isBlank() ? "#" + entityId : label,
                             mark.getX(),

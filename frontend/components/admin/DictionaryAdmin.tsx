@@ -170,6 +170,8 @@ export default function DictionaryAdmin() {
     const [marksStatus, setMarksStatus] = useState('');
     const [marksFailed, setMarksFailed] = useState(false);
     const [markEntityId, setMarkEntityId] = useState('');
+    // Vùng đang sửa (rỗng khi đang vẽ một vùng mới)
+    const [markId, setMarkId] = useState('');
     const [markRect, setMarkRect] = useState({ x: '', y: '', width: '', height: '' });
     // Tải ảnh dẫn chứng lên kho R2 (tab “Ảnh dẫn chứng”)
     const [uploadSource, setUploadSource] = useState('');
@@ -490,6 +492,7 @@ export default function DictionaryAdmin() {
         setMarksStatus('');
         setMarksFailed(false);
         setMarkEntityId('');
+        setMarkId('');
         setMarkRect({ x: '', y: '', width: '', height: '' });
         if (resource.key !== 'images' || selected == null || selected.id == null) {
             return;
@@ -511,6 +514,7 @@ export default function DictionaryAdmin() {
 
     /** Đưa một vùng đã có lên biểu mẫu để sửa toạ độ. */
     const editMark = (row: AdminRow) => {
+        setMarkId(row.id == null ? '' : String(row.id));
         setMarkEntityId(row.entityId == null ? '' : String(row.entityId));
         setMarkRect({
             x: row.x == null ? '' : String(row.x),
@@ -522,22 +526,23 @@ export default function DictionaryAdmin() {
         setMarksFailed(false);
     };
 
-    /** Lưu vùng đánh dấu: thêm mới nếu thực thể chưa có, ngược lại cập nhật toạ độ. */
+    /**
+     * Lưu vùng đánh dấu: đang sửa một vùng thì cập nhật, ngược lại thêm vùng mới.
+     * Một chữ có thể có nhiều vùng trên cùng một ảnh nên không gộp theo thực thể.
+     */
     const saveMark = async () => {
         const imageId = selected?.id;
         if (imageId == null || !markEntityId) {
             return;
         }
         const number = (value: string) => (value.trim() === '' ? null : Number(value));
-        const exists = marks.some(row => String(row.entityId) === markEntityId);
-        const url = exists
-            ? `/api/admin/marks/${String(imageId)}/${markEntityId}`
-            : '/api/admin/marks';
+        const editing = markId !== '';
+        const url = editing ? `/api/admin/marks/${markId}` : '/api/admin/marks';
         setMarksStatus('');
         setMarksFailed(false);
         try {
             const response = await fetch(url, {
-                method: exists ? 'PUT' : 'POST',
+                method: editing ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     imageId: Number(imageId),
@@ -552,8 +557,16 @@ export default function DictionaryAdmin() {
                 const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
                 throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
             }
+            const saved = (await response.json().catch(() => ({}))) as AdminRow;
             await loadMarks(String(imageId));
-            setMarksStatus(exists ? 'Đã cập nhật vùng đánh dấu.' : 'Đã thêm vùng đánh dấu.');
+            if (editing) {
+                setMarkId(saved.id == null ? markId : String(saved.id));
+            } else {
+                // Vùng mới đã lưu: xoá toạ độ để khoanh tiếp vị trí khác của cùng chữ
+                setMarkId('');
+                setMarkRect({ x: '', y: '', width: '', height: '' });
+            }
+            setMarksStatus(editing ? 'Đã cập nhật vùng đánh dấu.' : 'Đã thêm vùng đánh dấu.');
         } catch (cause) {
             setMarksFailed(true);
             setMarksStatus(cause instanceof Error ? cause.message : 'Không lưu được vùng đánh dấu');
@@ -563,21 +576,19 @@ export default function DictionaryAdmin() {
     /** Bỏ một vùng đánh dấu khỏi ảnh. */
     const removeMark = async (row: AdminRow) => {
         const imageId = selected?.id;
-        if (imageId == null || row.entityId == null) {
+        if (imageId == null || row.id == null) {
             return;
         }
         setMarksStatus('');
         setMarksFailed(false);
         try {
-            const response = await fetch(
-                `/api/admin/marks/${String(imageId)}/${String(row.entityId)}`,
-                { method: 'DELETE' },
-            );
+            const response = await fetch(`/api/admin/marks/${String(row.id)}`, { method: 'DELETE' });
             if (!response.ok) {
                 const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
                 throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
             }
-            if (markEntityId === String(row.entityId)) {
+            if (markId === String(row.id)) {
+                setMarkId('');
                 setMarkEntityId('');
                 setMarkRect({ x: '', y: '', width: '', height: '' });
             }
@@ -1580,8 +1591,9 @@ export default function DictionaryAdmin() {
                             <div className="border-top mt-3 pt-3">
                                 <h3 className="h6 mb-1">Vùng đánh dấu trên ảnh</h3>
                                 <p className="small text-secondary mb-2">
-                                    Kéo chuột trên ảnh để khoanh vùng chữ, chọn thực thể rồi bấm Lưu đánh dấu.
-                                    Bấm “Sửa” ở một dòng để nạp lại toạ độ của vùng đó.
+                                    Kéo chuột trên ảnh để khoanh vùng chữ, chọn thực thể rồi bấm Lưu đánh dấu. Một chữ
+                                    có thể được khoanh ở nhiều vị trí trên cùng một trang: mỗi lần Lưu là một vùng
+                                    mới; bấm “Sửa” ở một dòng để nạp lại toạ độ của vùng đó.
                                 </p>
 
                                 <MarkPicker
@@ -1607,6 +1619,7 @@ export default function DictionaryAdmin() {
                                         <table className="table table-sm align-middle mb-2">
                                             <thead className="table-light">
                                                 <tr>
+                                                    <th scope="col">Vùng</th>
                                                     <th scope="col">Thực thể</th>
                                                     <th scope="col">x</th>
                                                     <th scope="col">y</th>
@@ -1618,7 +1631,11 @@ export default function DictionaryAdmin() {
                                             </thead>
                                             <tbody>
                                                 {marks.map((row, index) => (
-                                                    <tr key={`${String(row.entityId)}-${index}`}>
+                                                    <tr
+                                                        key={`${String(row.id ?? index)}`}
+                                                        className={markId !== '' && markId === String(row.id) ? 'table-primary' : undefined}
+                                                    >
+                                                        <td>{formatCell(row.id)}</td>
                                                         <td>{formatCell(row.entityString ?? row.entityId)}</td>
                                                         <td>{formatCell(row.x)}</td>
                                                         <td>{formatCell(row.y)}</td>
@@ -1692,6 +1709,7 @@ export default function DictionaryAdmin() {
                                         type="button"
                                         className="btn btn-sm btn-outline-secondary"
                                         onClick={() => {
+                                            setMarkId('');
                                             setMarkEntityId('');
                                             setMarkRect({ x: '', y: '', width: '', height: '' });
                                             setMarksStatus('');

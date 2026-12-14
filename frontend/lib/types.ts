@@ -86,6 +86,8 @@ export type SourceYear = {
 
 /** Một vùng đánh dấu trên ảnh dẫn chứng của thực thể. */
 export type ImageEvidence = {
+    /** Khóa vùng đánh dấu (một chữ có thể có nhiều vùng trên cùng một ảnh). */
+    markId?: number;
     imageId?: number;
     entityId?: number;
     link?: string;
@@ -102,6 +104,7 @@ export type ImageEvidence = {
 
 /** Một vùng đánh dấu trên ảnh gốc, dùng cho trang xem ảnh `/media`. */
 export type MediaMark = {
+    id?: number;
     entityId?: number;
     entityString?: string;
     x?: number;

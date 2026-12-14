@@ -227,8 +227,9 @@ public class LookupApi {
                     Image image = mark.getImage();
                     Source source = image == null ? null : image.getSource();
                     return new ImageEvidenceDto(
+                            mark.getId(),
                             image == null ? null : image.getId(),
-                            mark.getId() == null ? null : mark.getId().getEntityId(),
+                            mark.getEntity() == null ? null : mark.getEntity().getId(),
                             image == null ? null : image.getLink(),
                             mark.getCropLink(),
                             source == null ? null : source.getNameQngu(),
