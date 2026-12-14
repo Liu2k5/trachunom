@@ -60,6 +60,8 @@ import com.liu.trachunom.service.evidence.ImageService;
 import com.liu.trachunom.service.evidence.MarkService;
 import com.liu.trachunom.service.evidence.SourceService;
 import com.liu.trachunom.service.evidence.StyleService;
+import com.liu.trachunom.service.media.EvidenceMediaService;
+import com.liu.trachunom.service.media.ImageCropService;
 import com.liu.trachunom.service.example.ExampleService;
 import com.liu.trachunom.service.example.ExampleWordService;
 import com.liu.trachunom.service.meaning.ExplanationService;
@@ -126,6 +128,8 @@ public class AdminApi {
     private final SourceService sourceService;
     private final ImageService imageService;
     private final MarkService markService;
+    private final ImageCropService imageCropService;
+    private final EvidenceMediaService evidenceMediaService;
     private final ExampleService exampleService;
     private final ExampleWordService exampleWordService;
     private final ExplanationService explanationService;
@@ -305,7 +309,8 @@ public class AdminApi {
 
     /** Ảnh trang tư liệu dùng làm dẫn chứng; tìm theo nguồn, trang, liên kết hay id. */
     @GetMapping("/images")
-    public List<ImageDto> images(@RequestParam(name = "q", defaultValue = "") String q) {
+    public List<ImageDto> images(@RequestParam(name = "q", defaultValue = "") String q,
+                                 @RequestParam(name = "sourceId", required = false) Long sourceId) {
         String needle = normalize(q);
         Long idQuery = parseLong(q);
         List<Image> rows = new ArrayList<>();
@@ -320,12 +325,16 @@ public class AdminApi {
         }
         return rows.stream()
                 .filter(Objects::nonNull)
+                .filter(image -> sourceId == null
+                        || (image.getSource() != null && sourceId.equals(image.getSource().getId())))
                 .filter(image -> needle.isEmpty()
                         || String.valueOf(image.getId()).equals(needle)
                         || String.valueOf(image.getPage()).equals(needle)
                         || matches(image.getLink(), needle)
                         || matches(image.getSource() == null ? null : image.getSource().getNameQngu(), needle)
                         || matches(image.getSource() == null ? null : image.getSource().getNameHnom(), needle))
+                .sorted(Comparator.comparing(Image::getPage, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Image::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toImageDto)
                 .filter(Objects::nonNull)
@@ -351,7 +360,8 @@ public class AdminApi {
 
     @DeleteMapping("/images/{id}")
     public void deleteImage(@PathVariable("id") Long id) {
-        imageService.delete(id);
+        // Xoá luôn vùng đánh dấu và các tệp ảnh (gốc + ảnh cắt) trên kho R2
+        evidenceMediaService.delete(id);
     }
 
     // ------------------------------------------------------------------ đánh dấu trên ảnh
@@ -395,6 +405,12 @@ public class AdminApi {
                     "Không tìm thấy thực thể " + dto.getEntityId());
         }
         Mark saved = markService.save(entityMapper.toMark(dto));
+        // Cắt ngay ảnh nhỏ của vùng đánh dấu để trang chi tiết thực thể hiển thị được
+        String cropLink = imageCropService.cropAndUpload(saved.getImage(), saved);
+        if (cropLink != null) {
+            saved.setCropLink(cropLink);
+            saved = markService.save(saved);
+        }
         return entityMapper.toMarkDto(saved);
     }
 
@@ -405,6 +421,7 @@ public class AdminApi {
                 .imageId(imageId)
                 .entityId(entityId)
                 .build());
+        imageCropService.deleteCrop(imageId, entityId);
     }
 
     // ------------------------------------------------------------------ ký tự

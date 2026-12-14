@@ -87,7 +87,10 @@ export type SourceYear = {
 /** Một vùng đánh dấu trên ảnh dẫn chứng của thực thể. */
 export type ImageEvidence = {
     imageId?: number;
+    entityId?: number;
     link?: string;
+    /** Ảnh nhỏ đã cắt theo vùng đánh dấu (nếu backend đã cắt). */
+    cropLink?: string;
     sourceNameQngu?: string;
     sourceNameHnom?: string;
     page?: number;
@@ -95,6 +98,31 @@ export type ImageEvidence = {
     y?: number;
     width?: number;
     height?: number;
+};
+
+/** Một vùng đánh dấu trên ảnh gốc, dùng cho trang xem ảnh `/media`. */
+export type MediaMark = {
+    entityId?: number;
+    entityString?: string;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    cropLink?: string;
+};
+
+/** Ảnh gốc của một trang tư liệu kèm các vùng đánh dấu. */
+export type MediaImage = {
+    id?: number;
+    link?: string;
+    sourceId?: number;
+    sourceNameQngu?: string;
+    sourceNameHnom?: string;
+    authorQngu?: string;
+    writerQngu?: string;
+    fullNameQngu?: string;
+    page?: number;
+    marks?: MediaMark[];
 };
 
 /** Cấu hình API do backend công bố (chức năng cập nhật có mở hay không). */

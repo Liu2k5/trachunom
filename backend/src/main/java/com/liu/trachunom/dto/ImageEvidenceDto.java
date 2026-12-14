@@ -6,7 +6,10 @@ package com.liu.trachunom.dto;
  */
 public record ImageEvidenceDto(
         Long imageId,
+        Long entityId,
         String link,
+        /** Ảnh nhỏ đã cắt theo vùng đánh dấu (dùng để hiển thị ở trang chi tiết). */
+        String cropLink,
         String sourceNameQngu,
         String sourceNameHnom,
         Integer page,

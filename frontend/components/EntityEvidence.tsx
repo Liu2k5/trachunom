@@ -1,18 +1,19 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { ImageEvidence } from '@/lib/types';
 
 type NaturalSize = { width: number; height: number };
 
 /**
- * Một vùng dẫn chứng: ảnh gốc của trang tư liệu, khoanh vùng vị trí chữ được
- * đánh dấu. Bấm vào ảnh để xem ở cỡ lớn hơn (khung không giới hạn chiều cao).
+ * Một vùng dẫn chứng của thực thể: hiển thị ảnh nhỏ đã cắt theo vùng đánh dấu
+ * (nếu có) hoặc ảnh gốc kèm khung khoanh. Bấm vào ảnh để mở trang `/media` với
+ * ảnh gốc và thông tin vùng được chọn.
  */
 function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
     const [natural, setNatural] = useState<NaturalSize>();
-    const [expanded, setExpanded] = useState(false);
     const imageRef = useRef<HTMLImageElement>(null);
 
     // Ảnh có thể đã tải xong trước khi React gắn sự kiện onLoad (ảnh trong cache):
@@ -22,9 +23,12 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
         if (image && image.complete && image.naturalWidth > 0) {
             setNatural({ width: image.naturalWidth, height: image.naturalHeight });
         }
-    }, [item.link]);
+    }, [item.link, item.cropLink]);
 
     const { x, y, width, height } = item;
+    // Ưu tiên ảnh nhỏ đã cắt: chỉ ảnh gốc mới cần khung khoanh vùng
+    const cropped = item.cropLink != null && item.cropLink !== '';
+    const source = cropped ? item.cropLink : item.link;
     const hasRect =
         natural != null &&
         x != null && y != null && width != null && height != null &&
@@ -41,46 +45,53 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
         : undefined;
 
     const sourceName = item.sourceNameQngu || item.sourceNameHnom;
+    const mediaHref =
+        item.imageId != null
+            ? `/media?image=${item.imageId}${item.entityId != null ? `&entity=${item.entityId}` : ''}`
+            : undefined;
+
+    const frame = (
+        <span className="entity-evidence__stage">
+            {source ? (
+                <>
+                    <img
+                        ref={imageRef}
+                        className={`entity-evidence__image${cropped ? ' entity-evidence__image--crop' : ''}`}
+                        src={source}
+                        alt={sourceName ? `Dẫn chứng: ${sourceName}` : `Dẫn chứng ${index + 1}`}
+                        loading="lazy"
+                        onLoad={event =>
+                            setNatural({
+                                width: event.currentTarget.naturalWidth,
+                                height: event.currentTarget.naturalHeight,
+                            })
+                        }
+                    />
+                    {!cropped && markStyle && <span className="entity-evidence__mark" style={markStyle} />}
+                </>
+            ) : (
+                <span className="entity-evidence__missing">Chưa có ảnh</span>
+            )}
+        </span>
+    );
 
     return (
-        <figure className={`entity-evidence${expanded ? ' entity-evidence--expanded' : ''}`}>
-            <button
-                type="button"
-                className="entity-evidence__frame"
-                title={expanded ? 'Thu nhỏ ảnh' : 'Phóng to ảnh'}
-                onClick={() => setExpanded(value => !value)}
-            >
-                {item.link ? (
-                    <span className="entity-evidence__stage">
-                        <img
-                            ref={imageRef}
-                            className="entity-evidence__image"
-                            src={item.link}
-                            alt={sourceName ? `Dẫn chứng: ${sourceName}` : `Dẫn chứng ${index + 1}`}
-                            loading="lazy"
-                            onLoad={event =>
-                                setNatural({
-                                    width: event.currentTarget.naturalWidth,
-                                    height: event.currentTarget.naturalHeight,
-                                })
-                            }
-                        />
-                        {markStyle && <span className="entity-evidence__mark" style={markStyle} />}
-                    </span>
-                ) : (
-                    <span className="entity-evidence__missing">Chưa có ảnh</span>
-                )}
-            </button>
+        <figure className="entity-evidence">
+            {mediaHref ? (
+                <Link className="entity-evidence__frame" href={mediaHref} title="Xem ảnh gốc và vùng được chọn">
+                    {frame}
+                </Link>
+            ) : (
+                <span className="entity-evidence__frame">{frame}</span>
+            )}
 
             <figcaption className="entity-evidence__caption small text-secondary">
                 <span>{sourceName || 'Nguồn không rõ'}</span>
                 {item.page != null && <span> · tr. {item.page}</span>}
-                {item.link && (
+                {mediaHref && (
                     <>
                         {' · '}
-                        <a href={item.link} target="_blank" rel="noreferrer">
-                            Mở ảnh gốc
-                        </a>
+                        <Link href={mediaHref}>Xem ảnh gốc</Link>
                     </>
                 )}
             </figcaption>
@@ -91,7 +102,7 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
 /** Danh sách dẫn chứng hình ảnh của một thực thể. */
 export default function EntityEvidence({ items }: { items?: ImageEvidence[] }) {
     const list = (items ?? []).filter(
-        (item): item is ImageEvidence => item != null && (item.link != null || item.imageId != null),
+        (item): item is ImageEvidence => item != null && (item.link != null || item.cropLink != null),
     );
     if (list.length === 0) {
         return null;

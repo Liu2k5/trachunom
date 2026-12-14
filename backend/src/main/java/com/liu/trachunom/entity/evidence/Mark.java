@@ -33,4 +33,7 @@ public class Mark {
     private Integer width;
     private Integer height;
 
+    /** Đường dẫn ảnh nhỏ đã cắt từ ảnh gốc theo đúng vùng đánh dấu này. */
+    private String cropLink;
+
 }

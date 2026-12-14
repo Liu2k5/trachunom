@@ -171,6 +171,19 @@ export default function DictionaryAdmin() {
     const [marksFailed, setMarksFailed] = useState(false);
     const [markEntityId, setMarkEntityId] = useState('');
     const [markRect, setMarkRect] = useState({ x: '', y: '', width: '', height: '' });
+    // Tải ảnh dẫn chứng lên kho R2 (tab “Ảnh dẫn chứng”)
+    const [uploadSource, setUploadSource] = useState('');
+    const [uploadPage, setUploadPage] = useState('');
+    const [uploadFile, setUploadFile] = useState<File | null>(null);
+    const [uploading, setUploading] = useState(false);
+    const [uploadStatus, setUploadStatus] = useState('');
+    const [uploadFailed, setUploadFailed] = useState(false);
+    const [sourcePages, setSourcePages] = useState<AdminRow[]>([]);
+    // Thay tệp ảnh cho bản ghi đang chọn
+    const [replaceFile, setReplaceFile] = useState<File | null>(null);
+    const [replacing, setReplacing] = useState(false);
+    // Đổi khóa ô chọn tệp sau mỗi lần tải lên để có thể chọn lại đúng tệp đó
+    const [fileInputKey, setFileInputKey] = useState(0);
 
     const resource = useMemo(
         () => ADMIN_RESOURCES.find(item => item.key === activeKey) ?? ADMIN_RESOURCES[0],
@@ -576,9 +589,156 @@ export default function DictionaryAdmin() {
         }
     };
 
-    /** Nạp danh sách thực thể con (đã sắp theo vị trí) của một thực thể cha. */
-    const loadChildren = useCallback(async (parentEntityId: string) => {        setChildrenLoading(true);
+    /** Các trang đã có ảnh của nguồn đang chọn (để chọn trang cần cập nhật). */
+    useEffect(() => {
+        if (resource.key !== 'images' || !uploadSource) {
+            setSourcePages([]);
+            return;
+        }
+        let cancelled = false;
+        fetch(`/api/admin/images?sourceId=${encodeURIComponent(uploadSource)}&limit=200`)
+            .then(response => (response.ok ? (response.json() as Promise<AdminRow[]>) : []))
+            .then(rows => {
+                if (!cancelled) {
+                    setSourcePages((rows ?? []).filter(row => row != null));
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setSourcePages([]);
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [resource.key, uploadSource]);
+
+    /** Ảnh đã có của (nguồn, trang) đang nhập — tải lên sẽ thay ảnh cũ. */
+    const existingPage = useMemo(
+        () => sourcePages.find(row => String(row.page ?? '') === uploadPage.trim()),
+        [sourcePages, uploadPage],
+    );
+
+    /**
+     * Tải ảnh của một trang lên kho gốc: chọn nguồn, nhập số trang rồi chọn tệp.
+     * Trang đã có ảnh trong nguồn đó thì ảnh cũ được thay thế.
+     */
+    const uploadImageFile = async () => {
+        if (!uploadSource) {
+            setUploadFailed(true);
+            setUploadStatus('Chọn nguồn của ảnh.');
+            return;
+        }
+        if (!uploadPage.trim() || Number(uploadPage) <= 0) {
+            setUploadFailed(true);
+            setUploadStatus('Nhập số trang (số nguyên dương).');
+            return;
+        }
+        if (!uploadFile) {
+            setUploadFailed(true);
+            setUploadStatus('Chọn tệp ảnh cần tải lên.');
+            return;
+        }
+        setUploading(true);
+        setUploadStatus('');
+        setUploadFailed(false);
         try {
+            const form = new FormData();
+            form.append('sourceId', uploadSource);
+            form.append('page', uploadPage.trim());
+            form.append('file', uploadFile);
+            const response = await fetch('/api/admin/media/images', { method: 'POST', body: form });
+            const payload = (await response.json().catch(() => ({}))) as AdminRow & {
+                error?: string;
+                message?: string;
+            };
+            if (!response.ok) {
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            await loadRows(resource, query);
+            setUploadFile(null);
+            setFileInputKey(previous => previous + 1);
+            setSelected(payload);
+            setDraft(toDraft(resource, payload));
+            setUploadStatus(
+                existingPage
+                    ? `Đã thay ảnh của trang ${uploadPage.trim()}.`
+                    : `Đã tải ảnh cho trang ${uploadPage.trim()}.`,
+            );
+            // Nạp lại danh sách trang của nguồn để gợi ý đúng
+            setSourcePages(previous => {
+                const others = previous.filter(row => String(row.page ?? '') !== uploadPage.trim());
+                return [...others, payload].sort((left, right) => Number(left.page ?? 0) - Number(right.page ?? 0));
+            });
+        } catch (cause) {
+            setUploadFailed(true);
+            setUploadStatus(cause instanceof Error ? cause.message : 'Không tải được ảnh');
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    /** Thay tệp ảnh cho bản ghi ảnh đang chọn (giữ nguyên nguồn và trang). */
+    const replaceSelectedImageFile = async () => {
+        const imageId = selected?.id;
+        if (imageId == null || !replaceFile) {
+            return;
+        }
+        setReplacing(true);
+        setUploadFailed(false);
+        setUploadStatus('');
+        try {
+            const form = new FormData();
+            form.append('file', replaceFile);
+            const response = await fetch(`/api/admin/media/images/${String(imageId)}/file`, {
+                method: 'PUT',
+                body: form,
+            });
+            const payload = (await response.json().catch(() => ({}))) as AdminRow & {
+                error?: string;
+                message?: string;
+            };
+            if (!response.ok) {
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            setReplaceFile(null);
+            setFileInputKey(previous => previous + 1);
+            setSelected(payload);
+            setDraft(toDraft(resource, payload));
+            await loadMarks(String(imageId));
+            setUploadStatus('Đã thay tệp ảnh và cắt lại các vùng đánh dấu.');
+        } catch (cause) {
+            setUploadFailed(true);
+            setUploadStatus(cause instanceof Error ? cause.message : 'Không thay được tệp ảnh');
+        } finally {
+            setReplacing(false);
+        }
+    };
+
+    /** Cắt lại ảnh nhỏ của mọi vùng đánh dấu trên ảnh đang chọn. */
+    const recropImageMarks = async () => {
+        const imageId = selected?.id;
+        if (imageId == null) {
+            return;
+        }
+        setMarksStatus('');
+        setMarksFailed(false);
+        try {
+            const response = await fetch(`/api/admin/media/images/${String(imageId)}/crop`, { method: 'POST' });
+            const payload = (await response.json().catch(() => ({}))) as { cropped?: number; error?: string; message?: string };
+            if (!response.ok) {
+                throw new Error(payload.error || payload.message || `Backend trả về ${response.status}`);
+            }
+            await loadMarks(String(imageId));
+            setMarksStatus(`Đã cắt lại ${payload.cropped ?? 0} vùng đánh dấu.`);
+        } catch (cause) {
+            setMarksFailed(true);
+            setMarksStatus(cause instanceof Error ? cause.message : 'Không cắt lại được ảnh');
+        }
+    };
+
+    /** Nạp danh sách thực thể con (đã sắp theo vị trí) của một thực thể cha. */
+    const loadChildren = useCallback(async (parentEntityId: string) => {        setChildrenLoading(true);        try {
             const response = await fetch(
                 `/api/admin/entity-compositions?parentEntityId=${encodeURIComponent(parentEntityId)}`,
             );
@@ -1139,6 +1299,119 @@ export default function DictionaryAdmin() {
                                     : 'Bấm một dòng trong bảng để sửa, hoặc bấm “Thêm mới”.'}
                         </p>
 
+                        {resource.key === 'images' && (
+                            <div className="border rounded p-3 mb-3 bg-body-tertiary">
+                                <h3 className="h6 mb-1">Tải ảnh trang tư liệu lên</h3>
+                                <p className="small text-secondary mb-2">
+                                    Chọn nguồn, nhập số trang rồi chọn tệp ảnh. Nếu nguồn đã có ảnh ở trang đó
+                                    thì ảnh cũ được thay thế.
+                                </p>
+                                <div className="row g-2">
+                                    <div className="col-12 col-md-5">
+                                        <label className="form-label small mb-1" htmlFor="admin-upload-source">
+                                            Nguồn
+                                        </label>
+                                        <FilterSelect
+                                            id="admin-upload-source"
+                                            options={lookups.sources ?? []}
+                                            value={uploadSource}
+                                            placeholder="Chọn nguồn của ảnh"
+                                            remotePath="sources"
+                                            remoteKey="sources"
+                                            allowEmpty={false}
+                                            onChange={setUploadSource}
+                                        />
+                                    </div>
+                                    <div className="col-6 col-md-3">
+                                        <label className="form-label small mb-1" htmlFor="admin-upload-page">
+                                            Thứ tự trang
+                                        </label>
+                                        <input
+                                            id="admin-upload-page"
+                                            className="form-control form-control-sm"
+                                            type="number"
+                                            min={1}
+                                            list="admin-upload-pages"
+                                            value={uploadPage}
+                                            onChange={event => setUploadPage(event.target.value)}
+                                        />
+                                        <datalist id="admin-upload-pages">
+                                            {sourcePages.map(row => (
+                                                <option key={String(row.id)} value={String(row.page ?? '')}>
+                                                    {`ảnh #${String(row.id)}`}
+                                                </option>
+                                            ))}
+                                        </datalist>
+                                    </div>
+                                    <div className="col-12 col-md-4">
+                                        <label className="form-label small mb-1" htmlFor="admin-upload-file">
+                                            Tệp ảnh
+                                        </label>
+                                        <input
+                                            id="admin-upload-file"
+                                            key={`upload-${fileInputKey}`}
+                                            className="form-control form-control-sm"
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={event => setUploadFile(event.target.files?.[0] ?? null)}
+                                        />
+                                    </div>
+                                </div>
+                                {sourcePages.length > 0 && (
+                                    <p className="small text-secondary mb-0 mt-1">
+                                        Trang đã có ảnh trong nguồn:{' '}
+                                        {sourcePages.map(row => String(row.page ?? '?')).join(', ')}. Chọn một
+                                        trang trong danh sách gợi ý để cập nhật ảnh của trang đó.
+                                    </p>
+                                )}
+                                {existingPage && (
+                                    <p className="small text-danger mb-0 mt-1">
+                                        Trang {uploadPage.trim()} đã có ảnh #{String(existingPage.id)} — tải lên
+                                        sẽ thay ảnh cũ.
+                                    </p>
+                                )}
+                                <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary"
+                                        onClick={() => void uploadImageFile()}
+                                        disabled={uploading}
+                                    >
+                                        {uploading ? 'Đang tải…' : existingPage ? 'Thay ảnh trang này' : 'Tải ảnh lên'}
+                                    </button>
+                                    {selected?.id != null && (
+                                        <>
+                                            <span className="vr d-none d-md-inline" />
+                                            <input
+                                                className="form-control form-control-sm"
+                                                style={{ maxWidth: '17rem' }}
+                                                type="file"
+                                                accept="image/*"
+                                                key={`replace-${fileInputKey}`}
+                                                aria-label="Tệp ảnh thay thế"
+                                                onChange={event =>
+                                                    setReplaceFile(event.target.files?.[0] ?? null)
+                                                }
+                                            />
+                                            <button
+                                                type="button"
+                                                className="btn btn-sm btn-outline-secondary"
+                                                onClick={() => void replaceSelectedImageFile()}
+                                                disabled={replacing || !replaceFile}
+                                            >
+                                                {replacing ? 'Đang thay…' : 'Thay tệp cho ảnh đang chọn'}
+                                            </button>
+                                        </>
+                                    )}
+                                    {uploadStatus && (
+                                        <span className={`small ${uploadFailed ? 'text-danger' : 'text-success'}`}>
+                                            {uploadStatus}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
                         {editable && (
                             <form
                                 onSubmit={event => {
@@ -1339,6 +1612,7 @@ export default function DictionaryAdmin() {
                                                     <th scope="col">y</th>
                                                     <th scope="col">Rộng</th>
                                                     <th scope="col">Cao</th>
+                                                    <th scope="col">Ảnh cắt</th>
                                                     <th scope="col" />
                                                 </tr>
                                             </thead>
@@ -1350,6 +1624,7 @@ export default function DictionaryAdmin() {
                                                         <td>{formatCell(row.y)}</td>
                                                         <td>{formatCell(row.width)}</td>
                                                         <td>{formatCell(row.height)}</td>
+                                                        <td>{row.cropLink ? '✔' : '—'}</td>
                                                         <td className="text-end text-nowrap">
                                                             <button
                                                                 type="button"
@@ -1424,6 +1699,15 @@ export default function DictionaryAdmin() {
                                         }}
                                     >
                                         Bỏ toạ độ
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-secondary"
+                                        onClick={() => void recropImageMarks()}
+                                        disabled={marks.length === 0}
+                                        title="Cắt lại ảnh nhỏ của tất cả vùng đánh dấu trên ảnh này"
+                                    >
+                                        Cắt lại ảnh nhỏ
                                     </button>
                                     {marksStatus && (
                                         <span className={`small ${marksFailed ? 'text-danger' : 'text-success'}`}>

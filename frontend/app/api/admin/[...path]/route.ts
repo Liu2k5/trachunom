@@ -10,12 +10,19 @@ async function forward(request: Request, context: RouteContext) {
     const url = new URL(request.url);
     const target = `${BACKEND_URL}/api/admin/${(path ?? []).join('/')}${url.search}`;
     const method = request.method;
-    const body = method === 'GET' || method === 'DELETE' ? undefined : await request.text();
+    // Tải ảnh lên dùng multipart/form-data: phải chuyển tiếp nguyên nội dung nhị phân
+    const contentType = request.headers.get('content-type') ?? '';
+    const hasBody = method !== 'GET' && method !== 'DELETE';
+    const body = hasBody
+        ? contentType.includes('application/json')
+            ? await request.text()
+            : await request.arrayBuffer()
+        : undefined;
 
     try {
         const response = await fetch(target, {
             method,
-            headers: body ? { 'Content-Type': 'application/json' } : undefined,
+            headers: body != null ? { 'Content-Type': contentType } : undefined,
             body,
             cache: 'no-store',
         });

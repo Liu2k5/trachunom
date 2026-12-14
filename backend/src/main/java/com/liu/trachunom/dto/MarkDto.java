@@ -18,6 +18,9 @@ public class MarkDto {
     private Integer width;
     private Integer height;
 
+    /** Ảnh nhỏ đã cắt theo vùng đánh dấu. */
+    private String cropLink;
+
     private ImageDto image;
     private String entityString;
 

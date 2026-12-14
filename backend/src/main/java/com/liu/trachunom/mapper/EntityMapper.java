@@ -950,6 +950,7 @@ public class EntityMapper {
                 .y(mark.getY())
                 .width(mark.getWidth())
                 .height(mark.getHeight())
+                .cropLink(mark.getCropLink())
                 .image(mark.getImage() != null ? toImageDto(mark.getImage()) : null)
                 .entityString(mark.getEntity() != null ?
                         entityService.getQnguStringById(mark.getEntity().getId()) + " " +
@@ -976,6 +977,7 @@ public class EntityMapper {
                 .y(markDto.getY())
                 .width(markDto.getWidth())
                 .height(markDto.getHeight())
+                .cropLink(markDto.getCropLink())
                 .build();
     }
 }

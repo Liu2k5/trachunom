@@ -136,12 +136,17 @@ export const ADMIN_RESOURCES: AdminResource[] = [
     {
         key: 'images',
         label: 'Ảnh dẫn chứng',
-        hint: 'Ảnh chụp trang tư liệu. Chọn một ảnh để thêm hoặc sửa các vùng đánh dấu chữ trên ảnh.',
+        hint: 'Ảnh chụp trang tư liệu: chọn nguồn và thứ tự trang rồi tải tệp lên kho R2. Chọn một ảnh để thêm hoặc sửa các vùng đánh dấu chữ trên ảnh.',
         fields: [
             { key: 'id', label: 'ID', type: 'number', idField: true },
             { key: 'sourceId', label: 'Nguồn', type: 'select', optionsKey: 'sources' },
             { key: 'page', label: 'Trang', type: 'number' },
-            { key: 'link', label: 'Liên kết ảnh', type: 'text', placeholder: 'https://…' },
+            {
+                key: 'link',
+                label: 'Liên kết ảnh',
+                type: 'text',
+                placeholder: '/api/media/files/origin/…',
+            },
         ],
         columns: ['id', 'sourceNameQngu', 'page', 'link'],
     },
