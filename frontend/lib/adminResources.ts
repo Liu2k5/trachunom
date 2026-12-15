@@ -158,7 +158,7 @@ export const ADMIN_RESOURCES: AdminResource[] = [
             { key: 'id', label: 'ID', type: 'number', idField: true },
             { key: 'quocNguId', label: 'Quốc ngữ', type: 'select', optionsKey: 'quocNgus' },
         ],
-        columns: ['id', 'pronunciationString', 'characterWithPronunciationsString'],
+        columns: ['id', 'characterWithPronunciationsString'],
     },
     {
         key: 'pronunciation-evolutions',

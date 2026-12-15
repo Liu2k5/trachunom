@@ -10,15 +10,11 @@ const MAX_VISIBLE = 100;
 const REMOTE_DEBOUNCE_MS = 250;
 
 /**
- * Bỏ dấu tiếng Việt và chuyển về chữ thường để lọc dễ hơn: gõ "thuy" vẫn khớp "thuỷ".
+ * So khớp không phân biệt hoa/thường nhưng giữ nguyên dấu tiếng Việt:
+ * gõ "thuy" không khớp "thuỷ".
  */
-function fold(text: string): string {
-    return text
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/đ/g, 'd')
-        .replace(/Đ/g, 'D')
-        .toLowerCase();
+function normalizeQuery(text: string): string {
+    return text.trim().toLowerCase();
 }
 
 /**
@@ -129,12 +125,12 @@ export default function FilterSelect({
     }, [remotePath, remoteKey, value, selected]);
 
     const filtered = useMemo(() => {
-        const needle = fold(query.trim());
+        const needle = normalizeQuery(query);
         if (!needle) {
             return merged.slice(0, MAX_VISIBLE);
         }
         return merged
-            .filter(option => fold(option.search ?? option.label).includes(needle))
+            .filter(option => (option.search ?? option.label).toLowerCase().includes(needle))
             .slice(0, MAX_VISIBLE);
     }, [merged, query]);
 

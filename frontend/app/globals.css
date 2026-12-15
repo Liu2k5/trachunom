@@ -195,7 +195,8 @@ h2 {
 .nom-shape {
     display: inline-block;
     line-height: 1;
-    vertical-align: middle;
+    /* Cùng chiều cao dòng với chữ thường để không bị nhô lên/hạ xuống */
+    vertical-align: top;
 }
 
 .nom-shape__pending {

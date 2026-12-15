@@ -174,7 +174,7 @@ async function loadSubstitutions(
 export default function GlyphShape({
     structureId,
     ids,
-    sizeEm = 1.05,
+    sizeEm = 1,
 }: {
     structureId?: number;
     /** Xâu IDS của chữ, dùng khi không có id cấu tạo (ví dụ từng chữ trong từ ghép). */

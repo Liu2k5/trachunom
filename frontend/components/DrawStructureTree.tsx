@@ -11,9 +11,12 @@ import {
     VERTICAL_OPERATORS,
     WRAP_LAYOUT,
     WRAP_OPERATORS,
+    collectLeaves,
     combineSizes,
     innerSizeFor,
     leafSize,
+    normalizeIdsComponents,
+    parseIdsTree,
 } from '@/lib/ids';
 import type { IdsSize } from '@/lib/ids';
 import { adjustShapeTree, collectWrapOperandCharacters, expandWrapOperands } from '@/lib/structureAdjust';
@@ -89,6 +92,43 @@ function wrapOuterSize(character: string | undefined, measured: IdsSize): IdsSiz
     }
     const metrics = findStructureMetrics(character);
     return { width: metrics?.width ?? 1, height: metrics?.height ?? 1 };
+}
+
+/** Số tầng chữ con tối đa khi tra IDS để tính kích thước. */
+const MAX_SIZE_ID_DEPTH = 4;
+
+/**
+ * Tra IDS của các chữ và cả các bộ lá con của chúng (nhiều tầng), để phép đo
+ * kích thước nhất quán: ví dụ 拙 = ⿰扌出 và 出 = ⿱屮凵 nên 出 cao gấp đôi 小.
+ */
+async function loadCharacterIdsDeep(characters: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    const seen = new Set<string>();
+    let pending = Array.from(new Set(characters.filter(character => character.length > 0)));
+    for (let depth = 0; depth < MAX_SIZE_ID_DEPTH && pending.length > 0; depth++) {
+        const codepoints = pending
+            .map(character => character.codePointAt(0))
+            .filter((codepoint): codepoint is number => codepoint != null);
+        const loaded = await loadCharacterIds(codepoints);
+        const next: string[] = [];
+        loaded.forEach((ids, character) => {
+            if (!seen.has(character)) {
+                seen.add(character);
+                result.set(character, ids);
+            }
+            const tree = parseIdsTree(normalizeIdsComponents(ids));
+            if (!tree) {
+                return;
+            }
+            collectLeaves(tree).forEach(leaf => {
+                if (leaf && !seen.has(leaf) && !next.includes(leaf)) {
+                    next.push(leaf);
+                }
+            });
+        });
+        pending = next.filter(character => !seen.has(character));
+    }
+    return result;
 }
 
 /** Kích thước (em) của một mắt, dùng để chia ô cho các bộ con. */
@@ -383,13 +423,11 @@ export default function DrawStructureTree({
             }
 
             // Kích thước bộ lá: bảng metrics không phủ hết, nên với những chữ còn
-            // thiếu số đo thì tính từ IDS của chính chữ đó (朝 = ⿰龺月 nên rộng 2)
+            // thiếu số đo thì tính từ IDS của chính chữ đó và các bộ con (朝 = ⿰龺月
+            // nên rộng 2; 出 = ⿱屮凵 nên cao 2)
             const leafCharacters = Array.from(new Set(collectShapeLeafCharacters(current)));
-            const leafCodepoints = leafCharacters
-                .map(character => character.codePointAt(0))
-                .filter((codepoint): codepoint is number => codepoint != null);
-            if (leafCodepoints.length > 0) {
-                const idsByCharacter = await loadCharacterIds(leafCodepoints);
+            if (leafCharacters.length > 0) {
+                const idsByCharacter = await loadCharacterIdsDeep(leafCharacters);
                 if (idsByCharacter.size > 0) {
                     current = applyCharacterSizes(current, idsByCharacter);
                 }
@@ -418,7 +456,7 @@ export default function DrawStructureTree({
                 width: '1em',
                 height: '1em',
                 lineHeight: 1,
-                verticalAlign: 'middle',
+                verticalAlign: 'top',
             }}
         >
             <StructureTreeNode node={expanded} box={box} left={0} top={0} index={-1} level={level} root />

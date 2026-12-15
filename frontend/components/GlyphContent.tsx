@@ -125,6 +125,6 @@ export default function GlyphContent({
             </>
         );
     }
-    return <CharacterGlyph character={characters[0]} structureId={structureId} level={level} sizeEm={1.05} />;
+    return <CharacterGlyph character={characters[0]} structureId={structureId} level={level} />;
 }
 

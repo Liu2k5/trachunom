@@ -235,16 +235,22 @@ export function innerSizeFor(character: string | undefined | null, wrapperSize: 
     };
 }
 
-/** Kích thước của cả cây cấu tạo. */
-export function measureIdsTree(node: IdsNode | null): IdsSize {
+/**
+ * Kích thước của cả cây cấu tạo. `sizeOfLeaf` cho phép truyền cách tính kích
+ * thước của từng bộ lá (mặc định lấy theo bảng metrics).
+ */
+export function measureIdsTree(
+    node: IdsNode | null,
+    sizeOfLeaf: (character: string) => IdsSize = leafSize,
+): IdsSize {
     if (!node) {
         return DEFAULT_SIZE;
     }
     if (node.kind === 'leaf') {
-        return leafSize(node.character);
+        return sizeOfLeaf(node.character);
     }
 
-    const children = node.children.map(child => measureIdsTree(child));
+    const children = node.children.map(child => measureIdsTree(child, sizeOfLeaf));
     if (WRAP_OPERATORS.includes(node.operator) && node.children.length > 0) {
         const wrapper = node.children[0];
         const wrapperSize = children[0] ?? DEFAULT_SIZE;

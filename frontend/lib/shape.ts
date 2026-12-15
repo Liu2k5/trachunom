@@ -66,16 +66,32 @@ export function metricsSizeOf(character: string | undefined): IdsSize | undefine
 }
 
 /**
- * Kích thước của một bộ lá: ưu tiên bảng metrics; nếu bảng chưa đủ thì tính từ
- * IDS của chính chữ đó (ví dụ 朝 = ⿰龺月 nên rộng 2 chứ không phải 1).
+ * Kích thước của một bộ lá: ưu tiên bảng metrics; nếu bảng chưa đủ thì tính đệ
+ * quy từ IDS của chính chữ đó và của các bộ con (ví dụ 朝 = ⿰龺月 nên rộng 2;
+ * 拙 = ⿰扌出 với 出 = ⿱屮凵 nên cao 2, bằng hai lần 小).
  */
-export function sizeOfCharacter(character: string, idsByCharacter: Map<string, string>): IdsSize {
+export function sizeOfCharacter(
+    character: string,
+    idsByCharacter: Map<string, string>,
+    depth = 0,
+    visiting: Set<string> = new Set(),
+): IdsSize {
     const metrics = findStructureMetrics(character);
     if (metrics?.width != null && metrics?.height != null) {
         return { width: metrics.width, height: metrics.height };
     }
-    const ids = idsByCharacter.get(character);
-    const measured = ids ? measureIdsTree(parseIdsTree(normalizeIdsComponents(ids))) : undefined;
+    const ids = idsByCharacter.get(character)?.trim();
+    let measured: IdsSize | undefined;
+    if (ids && ids !== character && depth < 6 && !visiting.has(character)) {
+        const tree = parseIdsTree(normalizeIdsComponents(ids));
+        if (tree) {
+            const nextVisiting = new Set(visiting);
+            nextVisiting.add(character);
+            measured = measureIdsTree(tree, leaf =>
+                sizeOfCharacter(leaf, idsByCharacter, depth + 1, nextVisiting),
+            );
+        }
+    }
     return {
         width: metrics?.width ?? measured?.width ?? 1,
         height: metrics?.height ?? measured?.height ?? 1,

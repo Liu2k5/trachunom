@@ -291,8 +291,7 @@ public class EntityService {
         if (
                 entity == null ||
                 entity.isCompound() ||
-                entity.getStructure() == null ||
-                entity.getStructure().getCharacter() == null
+                entity.getStructure() == null
         ) return Map.of();
 
         // get structure components belonging to the structure of the entity, filter by semantic or phonetic classification

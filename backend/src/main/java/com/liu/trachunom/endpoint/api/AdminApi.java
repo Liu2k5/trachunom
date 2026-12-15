@@ -555,7 +555,6 @@ public class AdminApi {
     @GetMapping("/structures")
     public List<StructureDto> structures(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
-        String foldedNeedle = fold(q);
         Map<Long, List<String>> readings = needle.isEmpty() ? Map.of() : structureReadings();
         return structureService.findAll().stream()
                 .filter(Objects::nonNull)
@@ -563,7 +562,7 @@ public class AdminApi {
                         || String.valueOf(structure.getId()).equals(needle)
                         || matches(structure.getCharacterString(), needle)
                         || readings.getOrDefault(structure.getId(), List.of()).stream()
-                                .anyMatch(reading -> matches(fold(reading), foldedNeedle)))
+                                .anyMatch(reading -> matches(reading, needle)))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toStructureDto)
                 .toList();
@@ -806,7 +805,6 @@ public class AdminApi {
     @GetMapping("/pronunciations")
     public List<PronunciationDto> pronunciations(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
-        String foldedNeedle = fold(q);
         Long idQuery = parseLong(q);
         List<Pronunciation> rows = new ArrayList<>();
         if (idQuery != null) {
@@ -826,7 +824,7 @@ public class AdminApi {
                         || matches(pronunciation.getString(), needle)
                         || String.valueOf(pronunciation.getId()).equals(needle)
                         || characters.getOrDefault(pronunciation.getId(), List.of()).stream()
-                                .anyMatch(character -> matches(fold(character), foldedNeedle)))
+                                .anyMatch(character -> matches(character, needle)))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toPronunciationDto)
                 .toList();
@@ -921,7 +919,6 @@ public class AdminApi {
     @GetMapping("/meanings")
     public List<MeaningDto> meanings(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
-        String foldedNeedle = fold(q);
         Long idQuery = parseLong(q);
         List<Meaning> rows = new ArrayList<>();
         if (idQuery != null) {
@@ -941,7 +938,7 @@ public class AdminApi {
                         || matches(meaning.getExplanationsString(), needle)
                         || String.valueOf(meaning.getId()).equals(needle)
                         || characters.getOrDefault(meaning.getId(), List.of()).stream()
-                                .anyMatch(character -> matches(fold(character), foldedNeedle)))
+                                .anyMatch(character -> matches(character, needle)))
                 // Ý nghĩa chưa có giải nghĩa được xếp lên đầu
                 .sorted(Comparator.comparingInt((Meaning meaning) ->
                         isBlank(meaning.getExplanationsString()) ? 0 : 1))
@@ -1127,7 +1124,6 @@ public class AdminApi {
     @GetMapping("/examples")
     public List<ExampleDto> examples(@RequestParam(name = "q", defaultValue = "") String q) {
         String needle = normalize(q);
-        String foldedNeedle = fold(q);
         Long idQuery = parseLong(q);
         return exampleService.findAll().stream()
                 .filter(Objects::nonNull)
@@ -1137,10 +1133,10 @@ public class AdminApi {
                         || (idQuery != null
                                 ? idQuery.equals(dto.getId())
                                 : String.valueOf(dto.getId()).contains(needle))
-                        || matches(fold(dto.getHnomString()), foldedNeedle)
-                        || matches(fold(dto.getQnguString()), foldedNeedle)
-                        || matches(fold(dto.getSourceNameQngu()), foldedNeedle)
-                        || matches(fold(dto.getSourceNameHnom()), foldedNeedle))
+                        || matches(dto.getHnomString(), needle)
+                        || matches(dto.getQnguString(), needle)
+                        || matches(dto.getSourceNameQngu(), needle)
+                        || matches(dto.getSourceNameHnom(), needle))
                 .limit(MAX_ROWS)
                 .toList();
     }
