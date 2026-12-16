@@ -207,7 +207,7 @@ export type AdminRow = Record<string, unknown>;
 export type AdminOption = {
     id: string;
     label: string;
-    /** Phần mô tả (giải nghĩa) còn trống — được xếp lên đầu danh sách. */
+    /** Mô tả còn trống (với thực thể là trường mô tả, với ý nghĩa là giải nghĩa) — được xếp lên đầu danh sách. */
     empty?: boolean;
     /** Xâu dùng để so khớp khi gõ (nếu khác nhãn hiển thị, ví dụ chỉ gồm id và âm đọc). */
     search?: string;
@@ -242,7 +242,7 @@ export function optionFromRow(optionsKey: string, row: AdminRow): AdminOption | 
             return {
                 id: String(id),
                 label: head,
-                empty: text(row.explanationsString).trim() === '',
+                empty: text(row.description).trim() === '',
                 search: head,
             };
         }
@@ -259,7 +259,7 @@ export function optionFromRow(optionsKey: string, row: AdminRow): AdminOption | 
             return {
                 id: String(id),
                 label: short ? `${head} — ${short}` : head,
-                empty: rawExplanation === '',
+                empty: text(row.description).trim() === '',
                 search: head,
             };
         }

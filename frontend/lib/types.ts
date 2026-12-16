@@ -63,8 +63,11 @@ export type PronunciationDto = {
 
 export type MeaningDto = {
     id?: number;
+    originId?: number | null;
+    origin?: MeaningDto | null;
     explanations?: { id?: number; description?: string }[];
     explanationsString?: string;
+    charactersString?: string | null;
 };
 
 export type EntityEvolutionDto = {
@@ -73,6 +76,22 @@ export type EntityEvolutionDto = {
     descriptionId?: number;
     description?: string;
     fromEntity?: EntitySummary;
+};
+
+/** Một nhánh trong cây diễn biến thực thể (đệ quy theo các thực thể nguồn). */
+export type EntityEvolutionBranch = {
+    fromEntityId?: number;
+    description?: string;
+    fromEntity?: EntitySummary;
+    parents: EntityEvolutionBranch[];
+};
+
+/** Một nút trong cây diễn biến âm đọc. */
+export type PronunciationEvolutionNode = {
+    id?: number;
+    pronunciationString?: string;
+    ancestors?: PronunciationEvolutionNode[];
+    descendants?: PronunciationEvolutionNode[];
 };
 
 /** Khoảng thời gian xuất hiện theo một nguồn tư liệu. */

@@ -210,23 +210,29 @@ public class AdminApi {
         result.put("explanations", limited(explanationService.findAll()).stream()
                 .map(explanation -> new Option(String.valueOf(explanation.getId()), explanation.getDescription()))
                 .toList());
-        List<EntityDto> entityDtos = limited(entityService.findAll()).stream()
+        // Sắp xếp trước khi giới hạn số dòng để mọi thực thể có xâu mô tả trống
+        // đều được đưa lên đầu danh sách, kể cả khi bảng có nhiều hơn MAX_OPTIONS dòng.
+        List<EntityDto> entityDtos = entityService.findAll().stream()
+                .filter(Objects::nonNull)
                 .map(entityMapper::toEntityDto)
                 .filter(Objects::nonNull)
-                // Thực thể chưa có giải nghĩa được xếp lên đầu để dễ bổ sung
+                // Thực thể chưa có xâu mô tả được xếp lên đầu; cùng nhóm thì ưu tiên
+                // thực thể chưa có giải nghĩa để dễ bổ sung.
                 .sorted(Comparator.comparingInt((EntityDto dto) ->
-                        isBlank(dto.getExplanationsString()) ? 0 : 1))
+                                isBlank(dto.getDescription()) ? 0 : 1)
+                        .thenComparingInt(dto -> isBlank(dto.getExplanationsString()) ? 0 : 1))
+                .limit(MAX_OPTIONS)
                 .toList();
         result.put("entities", entityDtos.stream()
                 .map(dto -> new Option(String.valueOf(dto.getId()),
                         dto.getId() + " · " + safe(dto.getHnomString()) + " " + safe(dto.getQnguString()),
-                        isBlank(dto.getExplanationsString()),
+                        isBlank(dto.getDescription()),
                         entitySearchText(dto)))
                 .toList());
         // Như "entities" nhưng kèm giải nghĩa ngắn (dùng cho ô chọn thực thể thêm vào ví dụ)
         result.put("entitiesWithMeaning", entityDtos.stream()
                 .map(dto -> new Option(String.valueOf(dto.getId()), entityOptionLabel(dto),
-                        isBlank(dto.getExplanationsString()), entitySearchText(dto)))
+                        isBlank(dto.getDescription()), entitySearchText(dto)))
                 .toList());
         result.put("evolutionDescriptions", evolutionDescriptionService.findAll().stream()
                 .filter(Objects::nonNull)
@@ -1068,9 +1074,11 @@ public class AdminApi {
         }
         return rows.stream()
                 .filter(Objects::nonNull)
-                // Thực thể chưa có giải nghĩa được xếp lên đầu
+                // Thực thể chưa có xâu mô tả được xếp lên đầu; cùng nhóm thì ưu tiên
+                // thực thể chưa có giải nghĩa.
                 .sorted(Comparator.comparingInt((EntityX entity) ->
-                        isBlank(entity.getExplanationsString()) ? 0 : 1))
+                                isBlank(entity.getDescription()) ? 0 : 1)
+                        .thenComparingInt(entity -> isBlank(entity.getExplanationsString()) ? 0 : 1))
                 .limit(MAX_ROWS)
                 .map(entityMapper::toEntityDto)
                 .filter(Objects::nonNull)

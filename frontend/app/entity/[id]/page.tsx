@@ -1,14 +1,23 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import EntityEvidence from '@/components/EntityEvidence';
+import EntityEvolution from '@/components/EntityEvolution';
 import EntityGlyphList from '@/components/EntityGlyphList';
 import EntityTimeline from '@/components/EntityTimeline';
 import FavoriteButton from '@/components/FavoriteButton';
 import GlyphContent from '@/components/GlyphContent';
+import MeaningEvolution from '@/components/MeaningEvolution';
 import NomGlyph from '@/components/NomGlyph';
+import PronunciationEvolution from '@/components/PronunciationEvolution';
 import StructureGuide from '@/components/StructureGuide';
 import StructureTree from '@/components/StructureTree';
-import { getEntity, getStructure, getStructureTree } from '@/lib/api';
+import {
+    getEntity,
+    getPronunciationEvolution,
+    getStructure,
+    getStructureTree,
+    loadEntityEvolutionBranches,
+} from '@/lib/api';
 import type { EntitySummary } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -60,6 +69,16 @@ export default async function EntityPage({ params }: PageProps) {
     const tree = structureId != null ? await getStructureTree(structureId).catch(() => undefined) : undefined;
     const parts = structure?.parts ?? [];
     const ids = entity.structureIds ?? structure?.ids;
+    const pronunciationEvolution =
+        entity.pronunciation?.id != null
+            ? await getPronunciationEvolution(entity.pronunciation.id).catch(() => undefined)
+            : undefined;
+    const evolutionBranches = (entity.evolutions?.length ?? 0) > 0
+        ? await loadEntityEvolutionBranches(
+              entity.evolutions,
+              entity.id != null ? new Set([entity.id]) : new Set(),
+          )
+        : [];
 
     // Thông tin chữ: chỉ hiển thị khi chữ đã được mã hoá
     const character = entity.structure?.character;
@@ -166,41 +185,47 @@ export default async function EntityPage({ params }: PageProps) {
                             {structure && <StructureGuide operator={structure.operator} ids={ids} />}
                         </div>
                     )}
-                    {tree ? (
-                        <div className="my-3">
-                            <StructureTree node={tree} />
-                        </div>
-                    ) : structure ? (
-                        <p className="mb-0">
-                            Cấu tạo gồm ký tự bao <span className="nom-char-medium">{structure.operator ?? '—'}</span>
-                            {parts.length > 0 && (
-                                <>
-                                    {' '}
-                                    với các bộ:{' '}
-                                    {parts.map((part, index) => (
-                                        <span key={index} className="nom-char-medium me-2">
-                                            {part || '∅'}
-                                        </span>
-                                    ))}
-                                </>
-                            )}
-                        </p>
-                    ) : (
-                        <p className="text-secondary">Chưa có dữ liệu cấu tạo.</p>
-                    )}
+                    {!isCompound && (
+                        tree ? (
+                            <div className="my-3">
+                                <StructureTree node={tree} />
+                            </div>
+                        ) : structure ? (
+                            <p className="mb-0">
+                                Cấu tạo gồm ký tự bao <span className="nom-char-medium">{structure.operator ?? '—'}</span>
+                                {parts.length > 0 && (
+                                    <>
+                                        {' '}
+                                        với các bộ:{' '}
+                                        {parts.map((part, index) => (
+                                            <span key={index} className="nom-char-medium me-2">
+                                                {part || '∅'}
+                                            </span>
+                                        ))}
+                                    </>
+                                )}
+                            </p>
+                        ) : (
+                            <p className="text-secondary">Chưa có dữ liệu cấu tạo.</p>
+                        )
+                    ) 
+                }
+
                 </section>
+
+                {(entity.pronunciation?.pronunciationString || pronunciationEvolution) && (
+                    <section>
+                        <h2>Diễn biến âm đọc</h2>
+                        <PronunciationEvolution
+                            node={pronunciationEvolution}
+                            pronunciationString={entity.pronunciation?.pronunciationString}
+                        />
+                    </section>
+                )}
 
                 <section>
                     <h2>Ý nghĩa</h2>
-                    {explanations.length > 0 ? (
-                        <ul className="mb-0">
-                            {explanations.map((line, index) => (
-                                <li key={index}>{line}</li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="text-secondary mb-0">Chưa có dữ liệu.</p>
-                    )}
+                    <MeaningEvolution meaning={entity.meaning} fallback={explanations} />
                 </section>
 
                 {(entity.sources?.length ?? 0) > 0 && (
@@ -220,28 +245,23 @@ export default async function EntityPage({ params }: PageProps) {
                     <EntityGlyphList items={entity.variants} />
                 </section>
 
+                <section>
+                    <h2>Làm hình bàng</h2>
+                    <EntityGlyphList items={entity.beingSemanticComponents} />
+                </section>
+
+                <section>
+                    <h2>Làm thanh bàng</h2>
+                    <EntityGlyphList items={entity.beingPhoneticComponents} />
+                </section>
+
                 <SameComponentSection title="Cùng hình bàng" groups={entity.havingSameSemanticComponents} />
                 <SameComponentSection title="Cùng thanh bàng" groups={entity.havingSamePhoneticComponents} />
 
-                {(entity.evolutions?.length ?? 0) > 0 && (
+                {evolutionBranches.length > 0 && (
                     <section>
                         <h2>Diễn biến</h2>
-                        <ul className="mb-0">
-                            {entity.evolutions?.map((evolution, index) => (
-                                <li key={index}>
-                                    {evolution.description || 'Biến đổi'}
-                                    {evolution.fromEntity?.qnguString && (
-                                        <>
-                                            {' '}
-                                            — từ{' '}
-                                            <Link href={`/entity/${evolution.fromEntityId}`}>
-                                                {evolution.fromEntity.qnguString}
-                                            </Link>
-                                        </>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
+                        <EntityEvolution branches={evolutionBranches} />
                     </section>
                 )}
 

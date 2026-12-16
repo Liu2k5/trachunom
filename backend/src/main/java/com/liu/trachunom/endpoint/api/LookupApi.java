@@ -7,6 +7,7 @@ import com.liu.trachunom.dto.EntityDetailDto;
 import com.liu.trachunom.dto.EntityDto;
 import com.liu.trachunom.dto.EntityLookupDto;
 import com.liu.trachunom.dto.ImageEvidenceDto;
+import com.liu.trachunom.dto.PronunciationEvolutionNodeDto;
 import com.liu.trachunom.dto.StructureNodeDto;
 import com.liu.trachunom.dto.StructureSummaryDto;
 import com.liu.trachunom.dto.SourceYearDto;
@@ -18,6 +19,7 @@ import com.liu.trachunom.entity.evidence.Source;
 import com.liu.trachunom.entity.evidence.Source;
 import com.liu.trachunom.entity.evidence.Image;
 import com.liu.trachunom.entity.evidence.Mark;
+import com.liu.trachunom.entity.pronunciation.Pronunciation;
 import com.liu.trachunom.entity.structure.Structure;
 import com.liu.trachunom.entity.structure.StructureComponent;
 import com.liu.trachunom.mapper.EntityMapper;
@@ -25,6 +27,8 @@ import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.entity.EntityService;
 import com.liu.trachunom.service.evidence.SourceService;
 import com.liu.trachunom.service.evidence.MarkService;
+import com.liu.trachunom.service.pronunciation.PronunciationEvolutionService;
+import com.liu.trachunom.service.pronunciation.PronunciationService;
 import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureComponentService;
 import com.liu.trachunom.service.structure.StructureService;
@@ -66,6 +70,8 @@ public class LookupApi {
     private static final int MAX_CHARACTER_LOOKUPS = 200;
     /** Giới hạn độ sâu khi dựng cây cấu tạo (tránh đệ quy vô hạn). */
     private static final int MAX_TREE_DEPTH = 8;
+    /** Giới hạn độ sâu khi dựng cây diễn biến âm đọc (tránh đệ quy vô hạn). */
+    private static final int MAX_PRONUNCIATION_EVOLUTION_DEPTH = 12;
 
     private final EntityService entityService;
     private final EntityMapper entityMapper;
@@ -73,6 +79,8 @@ public class LookupApi {
     private final EntityDetailEndpoint entityDetailEndpoint;
     private final CompositionEndpoint compositionEndpoint;
     private final QuocNguService quocNguService;
+    private final PronunciationService pronunciationService;
+    private final PronunciationEvolutionService pronunciationEvolutionService;
     private final SourceService sourceService;
     private final MarkService markService;
     private final StructureService structureService;
@@ -142,6 +150,83 @@ public class LookupApi {
                         : Integer.compare(left.length(), right.length()))
                 .limit(max)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Cây diễn biến âm đọc của một cách đọc: các âm trước đó (nguồn) và các âm
+     * sau đó (đích) theo quan hệ pronunciation_evolution, kèm chặn vòng lặp.
+     */
+    @GetMapping("/pronunciations/{id}/evolution")
+    public PronunciationEvolutionNodeDto pronunciationEvolution(@PathVariable("id") Long id) {
+        Pronunciation pronunciation = pronunciationService.findById(id);
+        if (pronunciation == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy âm đọc " + id);
+        }
+        return buildPronunciationEvolutionRoot(pronunciation, new java.util.HashSet<>(), 0);
+    }
+
+    private PronunciationEvolutionNodeDto buildPronunciationEvolutionRoot(Pronunciation pronunciation,
+                                                                         java.util.Set<Long> path,
+                                                                         int depth) {
+        Long id = pronunciation.getId();
+        String value = pronunciation.getString();
+        if (id == null || depth > MAX_PRONUNCIATION_EVOLUTION_DEPTH || path.contains(id)) {
+            return new PronunciationEvolutionNodeDto(id, value, List.of(), List.of());
+        }
+        java.util.Set<Long> nextPath = new java.util.HashSet<>(path);
+        nextPath.add(id);
+
+        List<PronunciationEvolutionNodeDto> ancestors = pronunciationEvolutionService.findByToPronunciationId(id).stream()
+                .filter(Objects::nonNull)
+                .map(evolution -> evolution.getFromPronunciation())
+                .filter(Objects::nonNull)
+                .map(parent -> buildPronunciationAncestor(parent, nextPath, depth + 1))
+                .collect(Collectors.toList());
+        List<PronunciationEvolutionNodeDto> descendants = pronunciationEvolutionService.findByFromPronunciationId(id).stream()
+                .filter(Objects::nonNull)
+                .map(evolution -> evolution.getToPronunciation())
+                .filter(Objects::nonNull)
+                .map(child -> buildPronunciationDescendant(child, nextPath, depth + 1))
+                .collect(Collectors.toList());
+        return new PronunciationEvolutionNodeDto(id, value, ancestors, descendants);
+    }
+
+    private PronunciationEvolutionNodeDto buildPronunciationAncestor(Pronunciation pronunciation,
+                                                                      java.util.Set<Long> path,
+                                                                      int depth) {
+        Long id = pronunciation.getId();
+        String value = pronunciation.getString();
+        if (id == null || depth > MAX_PRONUNCIATION_EVOLUTION_DEPTH || path.contains(id)) {
+            return new PronunciationEvolutionNodeDto(id, value, List.of(), List.of());
+        }
+        java.util.Set<Long> nextPath = new java.util.HashSet<>(path);
+        nextPath.add(id);
+        List<PronunciationEvolutionNodeDto> ancestors = pronunciationEvolutionService.findByToPronunciationId(id).stream()
+                .filter(Objects::nonNull)
+                .map(evolution -> evolution.getFromPronunciation())
+                .filter(Objects::nonNull)
+                .map(parent -> buildPronunciationAncestor(parent, nextPath, depth + 1))
+                .collect(Collectors.toList());
+        return new PronunciationEvolutionNodeDto(id, value, ancestors, List.of());
+    }
+
+    private PronunciationEvolutionNodeDto buildPronunciationDescendant(Pronunciation pronunciation,
+                                                                       java.util.Set<Long> path,
+                                                                       int depth) {
+        Long id = pronunciation.getId();
+        String value = pronunciation.getString();
+        if (id == null || depth > MAX_PRONUNCIATION_EVOLUTION_DEPTH || path.contains(id)) {
+            return new PronunciationEvolutionNodeDto(id, value, List.of(), List.of());
+        }
+        java.util.Set<Long> nextPath = new java.util.HashSet<>(path);
+        nextPath.add(id);
+        List<PronunciationEvolutionNodeDto> descendants = pronunciationEvolutionService.findByFromPronunciationId(id).stream()
+                .filter(Objects::nonNull)
+                .map(evolution -> evolution.getToPronunciation())
+                .filter(Objects::nonNull)
+                .map(child -> buildPronunciationDescendant(child, nextPath, depth + 1))
+                .collect(Collectors.toList());
+        return new PronunciationEvolutionNodeDto(id, value, List.of(), descendants);
     }
 
     /**
@@ -295,17 +380,18 @@ public class LookupApi {
     }
 
     /**
-     * Thứ tự hiển thị các bộ: theo vị trí, rồi tới hình bàng trước thanh bàng,
-     * cuối cùng so id để thứ tự luôn ổn định khi dữ liệu trùng vị trí.
+     * Thứ tự hiển thị các bộ: ưu tiên biểu ý, rồi tới biểu âm, cuối cùng là các bộ
+     * không phân loại (trống); cùng nhóm thì theo vị trí, cuối cùng so id để thứ tự
+     * luôn ổn định khi dữ liệu trùng vị trí.
      */
     private int compareComponents(StructureComponent left, StructureComponent right) {
-        int byPosition = Long.compare(positionOf(left), positionOf(right));
-        if (byPosition != 0) {
-            return byPosition;
-        }
         int byClassification = Integer.compare(classificationRank(left), classificationRank(right));
         if (byClassification != 0) {
             return byClassification;
+        }
+        int byPosition = Long.compare(positionOf(left), positionOf(right));
+        if (byPosition != 0) {
+            return byPosition;
         }
         return Long.compare(componentIdOf(left), componentIdOf(right));
     }

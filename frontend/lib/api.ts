@@ -4,8 +4,11 @@ import type {
     CharacterUpdatePayload,
     CompositionMatch,
     EntityDetail,
+    EntityEvolutionBranch,
+    EntityEvolutionDto,
     EntitySummary,
     EntityUpdatePayload,
+    PronunciationEvolutionNode,
     StructureNode,
     StructureSummary,
 } from '@/lib/types';
@@ -81,6 +84,49 @@ export async function getStructure(id: number): Promise<StructureSummary | undef
 export async function getStructureTree(id: number): Promise<StructureNode | undefined> {
     const tree = await getJson<StructureNode>(`/api/structures/${id}/tree`);
     return tree ?? undefined;
+}
+
+/** Cây diễn biến âm đọc của một cách đọc (các âm trước và sau). */
+export async function getPronunciationEvolution(id: number): Promise<PronunciationEvolutionNode | undefined> {
+    const node = await getJson<PronunciationEvolutionNode>(`/api/pronunciations/${id}/evolution`);
+    return node ?? undefined;
+}
+
+/**
+ * Dựng cây diễn biến thực thể từ danh sách biến đổi trực tiếp: mỗi biến đổi
+ * kèm các biến đổi dẫn tới thực thể nguồn của nó (đệ quy, chặn vòng lặp).
+ */
+export async function loadEntityEvolutionBranches(
+    evolutions: EntityEvolutionDto[] | undefined,
+    ancestors: Set<number> = new Set(),
+    depth = 0,
+): Promise<EntityEvolutionBranch[]> {
+    if (!evolutions || evolutions.length === 0 || depth > 8) {
+        return [];
+    }
+    const branches: EntityEvolutionBranch[] = [];
+    for (const evolution of evolutions) {
+        if (evolution == null) {
+            continue;
+        }
+        const fromEntityId = evolution.fromEntityId;
+        let parents: EntityEvolutionBranch[] = [];
+        if (fromEntityId != null && !ancestors.has(fromEntityId)) {
+            const detail = await getEntity(String(fromEntityId)).catch(() => undefined);
+            if (detail) {
+                const nextAncestors = new Set(ancestors);
+                nextAncestors.add(fromEntityId);
+                parents = await loadEntityEvolutionBranches(detail.evolutions, nextAncestors, depth + 1);
+            }
+        }
+        branches.push({
+            fromEntityId,
+            description: evolution.description,
+            fromEntity: evolution.fromEntity,
+            parents,
+        });
+    }
+    return branches;
 }
 
 /** Các chữ đã có trong dữ liệu khớp với một xâu cấu tạo (IDS). */

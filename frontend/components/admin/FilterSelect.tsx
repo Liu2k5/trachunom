@@ -89,7 +89,7 @@ export default function FilterSelect({
     /**
      * Gộp danh sách có sẵn (lấy một lần cho cả biểu mẫu) với kết quả lọc từ xa.
      * Nhờ vậy nhãn của giá trị đang chọn vẫn hiện được kể cả khi bảng rất dài.
-     * Các lựa chọn chưa có mô tả (giải nghĩa) được xếp lên đầu danh sách.
+     * Các lựa chọn chưa có xâu mô tả được xếp lên đầu danh sách.
      */
     const merged = useMemo(() => {
         const map = new Map<string, AdminOption>();

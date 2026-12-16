@@ -25,6 +25,7 @@ const MAIN_RANGES: [number, number][] = [
     [0x31C0, 0x31EF], // ký tự biểu diễn nét, cần phải thay thế bằng các kí tự cũ hơn 
                     // để có thể hiển thị trên thiết bị không hỗ trợ. tại glyphMetrics
     [0x3100, 0x312F], // ký tự Bopomofo
+    [0x30A0, 0x30FF], // ký tự Katakana
 ];
 
 const EXT_RANGES: [CjkExtLevel, number, number][] = [

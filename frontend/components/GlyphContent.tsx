@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { GlyphAdjustment, findAdjustment } from '@/components/GlyphAdjustment';
 import GlyphShape from '@/components/GlyphShape';
 import { CJK_EXT_CHANGED, getCjkLevel, inSupportedCjkRange } from '@/lib/cjkSupport';
 import type { CjkExtLevel } from '@/lib/cjkSupport';
@@ -43,6 +44,9 @@ function loadIds(codepoint: number): Promise<string | null> {
  * vẽ lại từ cấu tạo — nhờ vậy từ ghép (nhiều chữ) cũng theo đúng tuỳ chọn hiển thị.
  * Bản thân hình vẽ cũng đệ quy tiếp: bộ lá nào vẫn ngoài mức sẽ được mở rộng
  * thành cấu tạo của chính nó trong `DrawStructureTree`.
+ *
+ * Nếu bảng điều chỉnh có dòng dành cho chữ đứng riêng (`structureType` rỗng) thì
+ * áp dụng luôn ở đây, không bắt buộc chữ phải nằm trong một cấu tạo đầy đủ.
  */
 function CharacterGlyph({
     character,
@@ -74,6 +78,20 @@ function CharacterGlyph({
         };
     }, [needsShape, structureId, codepoint]);
 
+    // Chữ đứng riêng có dòng điều chỉnh dành riêng (structureType rỗng): áp dụng
+    // ngay, kể cả khi chữ không hiển thị được mà dòng đó có chữ thay thế phù hợp
+    if (findAdjustment(character, '', -1, level)) {
+        return (
+            <GlyphAdjustment
+                character={character}
+                structureType=""
+                index={-1}
+                fontSize={[1, 1]}
+                level={level}
+                standalone
+            />
+        );
+    }
     if (!needsShape) {
         return <>{character}</>;
     }
