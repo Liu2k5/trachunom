@@ -322,6 +322,16 @@ a.struct-node__char:hover {
     color: #3366cc;
 }
 
+/* Thực thể chưa có chứng thực: giữ màu xám và không có liên kết */
+.entity-strip__link--disabled {
+    cursor: default;
+}
+
+.entity-strip__link--disabled:hover .nom-glyph__hnom,
+.entity-strip__link--disabled:focus-visible .nom-glyph__hnom {
+    color: var(--wiki-muted);
+}
+
 .entity-strip__tip {
     position: absolute;
     bottom: 100%;

@@ -133,8 +133,9 @@ export function normalizeIdsComponents(ids: string | null | undefined): string {
                 parentOperator == null || position == null
                     ? undefined
                     : leafFormsForPosition(parentOperator, position, operandCount ?? 0);
-            const replacement = leafPosition ? leafForms()[leafPosition][token] : undefined;
-            return replacement ?? token;
+            // const replacement = leafPosition ? leafForms()[leafPosition][token] : undefined;
+            // return replacement ?? token;
+            return token;
         }
 
         let output = token;

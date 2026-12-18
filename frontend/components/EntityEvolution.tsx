@@ -32,7 +32,7 @@ function EntityEvolutionCard({branch}: {branch: EntityEvolutionBranch}) {
                         hnom={from.hnomString}
                         qngu={from.qnguString}
                         attested={from.attested !== false}
-                        href={from.id != null ? `/entity/${from.id}` : undefined}
+                        href={from.id != null && from.attested !== false ? `/entity/${from.id}` : undefined}
                         title={from.explanationsString}
                         size="md"
                         structureId={from.structureId}

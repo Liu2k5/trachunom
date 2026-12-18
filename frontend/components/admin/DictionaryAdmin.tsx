@@ -278,8 +278,8 @@ export default function DictionaryAdmin() {
             const url = target.key === 'entity-compositions'
                 ? `/api/admin/entity-compositions/parents?q=${encodeURIComponent(search.trim())}`
                 : target.key === 'meaning-explanations'
-                    ? `/api/admin/meanings?q=${encodeURIComponent(search.trim())}&limit=200`
-                    : `/api/admin/${target.key}?q=${encodeURIComponent(search.trim())}&limit=200${extra ? `&${extra}` : ''}`;
+                    ? `/api/admin/meanings?q=${encodeURIComponent(search.trim())}&limit=50`
+                    : `/api/admin/${target.key}?q=${encodeURIComponent(search.trim())}&limit=50${extra ? `&${extra}` : ''}`;
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(`Backend trả về ${response.status}`);
@@ -694,7 +694,7 @@ export default function DictionaryAdmin() {
             return;
         }
         let cancelled = false;
-        fetch(`/api/admin/images?sourceId=${encodeURIComponent(uploadSource)}&limit=200`)
+        fetch(`/api/admin/images?sourceId=${encodeURIComponent(uploadSource)}&limit=50`)
             .then(response => (response.ok ? (response.json() as Promise<AdminRow[]>) : []))
             .then(rows => {
                 if (!cancelled) {
@@ -1407,11 +1407,11 @@ export default function DictionaryAdmin() {
                                     </label>
                                     <FilterSelect
                                         id="admin-evolution-from"
-                                        options={lookups.entities ?? []}
+                                        options={lookups.entitiesWithMeaning ?? lookups.entities ?? []}
                                         value={evolutionFrom}
                                         placeholder="Mọi thực thể"
                                         remotePath="entities"
-                                        remoteKey="entities"
+                                        remoteKey="entitiesWithMeaning"
                                         onChange={setEvolutionFrom}
                                     />
                                 </div>
@@ -1421,11 +1421,11 @@ export default function DictionaryAdmin() {
                                     </label>
                                     <FilterSelect
                                         id="admin-evolution-to"
-                                        options={lookups.entities ?? []}
+                                        options={lookups.entitiesWithMeaning ?? lookups.entities ?? []}
                                         value={evolutionTo}
                                         placeholder="Mọi thực thể"
                                         remotePath="entities"
-                                        remoteKey="entities"
+                                        remoteKey="entitiesWithMeaning"
                                         onChange={setEvolutionTo}
                                     />
                                 </div>
@@ -2265,12 +2265,12 @@ export default function DictionaryAdmin() {
                                 <div className="mt-2">
                                     <FilterSelect
                                         id="admin-composition-child-add"
-                                        options={lookups.entities ?? []}
+                                        options={lookups.entitiesWithMeaning ?? lookups.entities ?? []}
                                         value={newChildEntity}
                                         disabled={childrenSaving}
                                         placeholder="Chọn thực thể con để thêm"
                                         remotePath="entities"
-                                        remoteKey="entities"
+                                        remoteKey="entitiesWithMeaning"
                                         onChange={setNewChildEntity}
                                     />
                                 </div>

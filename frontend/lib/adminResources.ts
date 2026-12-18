@@ -85,8 +85,8 @@ export const ADMIN_RESOURCES: AdminResource[] = [
         hint: 'Quan hệ biến đổi giữa hai thực thể kèm mô tả.',
         idFields: ['fromEntityId', 'toEntityId', 'descriptionId'],
         fields: [
-            { key: 'fromEntityId', label: 'Từ thực thể', type: 'select', optionsKey: 'entities' },
-            { key: 'toEntityId', label: 'Đến thực thể', type: 'select', optionsKey: 'entities' },
+            { key: 'fromEntityId', label: 'Từ thực thể', type: 'select', optionsKey: 'entitiesWithMeaning' },
+            { key: 'toEntityId', label: 'Đến thực thể', type: 'select', optionsKey: 'entitiesWithMeaning' },
             { key: 'descriptionId', label: 'Mô tả', type: 'select', optionsKey: 'evolutionDescriptions' },
         ],
         columns: ['fromEntityId', 'toEntityId', 'description'],
@@ -221,6 +221,7 @@ export type AdminLookups = Record<string, AdminOption[]>;
  */
 export const LOOKUP_PATHS: Record<string, string> = {
     entities: 'entities',
+    entitiesWithMeaning: 'entities',
     structures: 'structures',
     quocNgus: 'quoc-ngus',
     pronunciations: 'pronunciations',

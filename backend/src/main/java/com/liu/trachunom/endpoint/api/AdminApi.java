@@ -112,9 +112,9 @@ import java.util.Objects;
 public class AdminApi {
 
     /** Số dòng tối đa trả về cho một danh sách. */
-    private static final int MAX_ROWS = 200;
-    /** Số lựa chọn tối đa trong các ô chọn của biểu mẫu. */
-    private static final int MAX_OPTIONS = 1000;
+    private static final int MAX_ROWS = 50;
+    /** Số lựa chọn tối đa trong các ô chọn của biểu mẫu (giới hạn 50 kết quả). */
+    private static final int MAX_OPTIONS = 50;
 
     private final CharacterService characterService;
     private final CharacterRepository characterRepository;

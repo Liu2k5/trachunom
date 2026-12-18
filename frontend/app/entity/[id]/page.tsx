@@ -118,7 +118,7 @@ export default async function EntityPage({ params }: PageProps) {
                                     hnom={child.hnomString}
                                     qngu={child.qnguString}
                                     attested={child.attested !== false}
-                                    href={child.id != null ? `/entity/${child.id}` : undefined}
+                                    href={child.id != null && child.attested !== false ? `/entity/${child.id}` : undefined}
                                     title={child.explanationsString}
                                     size="lg"
                                     structureId={child.structureId}
@@ -126,7 +126,7 @@ export default async function EntityPage({ params }: PageProps) {
                             ))}
                         </span>
                     ) : (
-                        <span className="nom-char-large">
+                        <span className={`nom-char-large${entity.attested === false ? ' nom-glyph--unattested' : ''}`}>
                             <GlyphContent hnom={entity.hnomString} structureId={entity.structure?.id} />
                         </span>
                     )}

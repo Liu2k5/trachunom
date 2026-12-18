@@ -24,7 +24,7 @@ export default function EntityGlyphList({items, tight = false}: {items?: EntityS
     const [tooltipShift, setTooltipShift] = useState(0);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const longPressRef = useRef(false);
-    const linkRefs = useRef(new Map<number, HTMLAnchorElement>());
+    const linkRefs = useRef(new Map<number, HTMLElement>());
 
     const clearTimer = () => {
         if (timerRef.current != null) {
@@ -70,7 +70,7 @@ export default function EntityGlyphList({items, tight = false}: {items?: EntityS
         setTooltipShift(0);
     };
 
-    const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const handleClick = (event: React.MouseEvent<HTMLElement>) => {
         if (longPressRef.current) {
             // Nhấn giữ: không điều hướng, chỉ giữ tooltip
             event.preventDefault();
@@ -88,49 +88,65 @@ export default function EntityGlyphList({items, tight = false}: {items?: EntityS
         <ul className={`entity-strip${tight ? ' entity-strip--tight' : ''}`}>
             {list.map((item, index) => {
                 const id = item.id;
+                const attested = item.attested !== false;
                 const active = tooltipIndex === index;
                 const tooltipText = item.explanationsString || item.description || item.qnguString || '';
+                const refCallback = (element: HTMLElement | null) => {
+                    if (element) {
+                        linkRefs.current.set(index, element);
+                    } else {
+                        linkRefs.current.delete(index);
+                    }
+                };
+                const interactionProps = {
+                    className: `entity-strip__link${attested ? '' : ' entity-strip__link--disabled'}`,
+                    'aria-describedby': active ? `entity-tip-${index}` : undefined,
+                    onClick: handleClick,
+                    onPointerDown: () => startPress(index),
+                    onPointerUp: cancelPress,
+                    onPointerEnter: (event: React.PointerEvent<HTMLElement>) => {
+                        // Chuột: rê vào là hiện tooltip (cảm ứng vẫn dùng nhấn giữ)
+                        if (event.pointerType === 'mouse') {
+                            showTooltip(index);
+                        }
+                    },
+                    onPointerLeave: hideTooltip,
+                    onPointerCancel: hideTooltip,
+                    onFocus: () => showTooltip(index),
+                    onBlur: hideTooltip,
+                    onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
+                        if (longPressRef.current) {
+                            event.preventDefault();
+                        }
+                    },
+                };
+                const glyph = (
+                    <NomGlyph
+                        hnom={item.hnomString}
+                        qngu={item.qnguString}
+                        attested={attested}
+                        size="sm"
+                        structureId={item.structureId}
+                    />
+                );
 
                 return (
                     <li key={`${id ?? 'item'}-${index}`} className="entity-strip__item">
-                        <Link
-                            href={`/entity/${id}`}
-                            className="entity-strip__link"
-                            ref={element => {
-                                if (element) {
-                                    linkRefs.current.set(index, element);
-                                } else {
-                                    linkRefs.current.delete(index);
-                                }
-                            }}
-                            aria-describedby={active ? `entity-tip-${index}` : undefined}
-                            onClick={handleClick}
-                            onPointerDown={() => startPress(index)}
-                            onPointerUp={cancelPress}
-                            onPointerEnter={event => {
-                                // Chuột: rê vào là hiện tooltip (cảm ứng vẫn dùng nhấn giữ)
-                                if (event.pointerType === 'mouse') {
-                                    showTooltip(index);
-                                }
-                            }}
-                            onPointerLeave={hideTooltip}
-                            onPointerCancel={hideTooltip}
-                            onFocus={() => showTooltip(index)}
-                            onBlur={hideTooltip}
-                            onContextMenu={event => {
-                                if (longPressRef.current) {
-                                    event.preventDefault();
-                                }
-                            }}
-                        >
-                            <NomGlyph
-                                hnom={item.hnomString}
-                                qngu={item.qnguString}
-                                attested={item.attested !== false}
-                                size="sm"
-                                structureId={item.structureId}
-                            />
-                        </Link>
+                        {attested && id != null ? (
+                            <Link href={`/entity/${id}`} ref={refCallback} {...interactionProps}>
+                                {glyph}
+                            </Link>
+                        ) : (
+                            <span
+                                ref={refCallback}
+                                role="img"
+                                tabIndex={0}
+                                aria-disabled="true"
+                                {...interactionProps}
+                            >
+                                {glyph}
+                            </span>
+                        )}
 
                         {active && tooltipText && (
                             <span

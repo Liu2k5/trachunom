@@ -5,7 +5,7 @@ import { optionFromRow } from '@/lib/adminResources';
 import type { AdminOption, AdminRow } from '@/lib/adminResources';
 
 /** Số lựa chọn hiển thị tối đa trong danh sách xổ xuống. */
-const MAX_VISIBLE = 100;
+const MAX_VISIBLE = 50;
 /** Thời gian chờ trước khi gọi API lọc từ xa. */
 const REMOTE_DEBOUNCE_MS = 250;
 
