@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CJK_LEVEL_SAMPLES, getCjkLevel, setCjkLevel } from '@/lib/cjkSupport';
 import type { CjkExtLevel } from '@/lib/cjkSupport';
+import { useI18n } from '@/components/I18nProvider';
 
 /**
  * Công cụ kiểm tra khả năng hiển thị chữ Hán của trình duyệt/font, tương đương
@@ -11,6 +12,7 @@ import type { CjkExtLevel } from '@/lib/cjkSupport';
  */
 export default function DisplayTroubleshooter({ onClose }: { onClose: () => void }) {
     const [level, setLevel] = useState<CjkExtLevel>('J');
+    const { t } = useI18n();
 
     useEffect(() => {
         setLevel(getCjkLevel());
@@ -24,19 +26,15 @@ export default function DisplayTroubleshooter({ onClose }: { onClose: () => void
 
     return (
         <>
-            <div className="modal d-block" tabIndex={-1} role="dialog" aria-modal="true" aria-label="Kiểm tra hiển thị chữ">
+            <div className="modal d-block" tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('trouble.ariaLabel')}>
                 <div className="modal-dialog modal-lg modal-dialog-centered">
                     <div className="modal-content">
                         <div className="modal-header">
-                            <h5 className="modal-title">Kiểm tra hiển thị chữ Hán</h5>
-                            <button type="button" className="btn-close" aria-label="Đóng" onClick={onClose} />
+                            <h5 className="modal-title">{t('trouble.title')}</h5>
+                            <button type="button" className="btn-close" aria-label={t('trouble.close')} onClick={onClose} />
                         </div>
                         <div className="modal-body">
-                            <p className="small text-secondary">
-                                Mỗi ô dưới đây là vài chữ mẫu của một mức mã hoá. Ô nào hiện thành ô trống
-                                (hoặc hình vuông rỗng) nghĩa là font hiện tại không có chữ đó. Bấm vào ô có
-                                mức cao nhất bạn vẫn đọc được — mức đó sẽ được ghi nhớ.
-                            </p>
+                            <p className="small text-secondary">{t('trouble.intro')}</p>
 
                             <div className="row g-2">
                                 {CJK_LEVEL_SAMPLES.map(item => (
@@ -47,7 +45,7 @@ export default function DisplayTroubleshooter({ onClose }: { onClose: () => void
                                             className={`cjk-sample h-100${
                                                 item.level === level ? ' cjk-sample--active' : ''
                                             }`}
-                                            title={`Chọn ${item.label}`}
+                                            title={t('trouble.pickTitle', { label: item.level === '0' ? t('trouble.basic') : item.label })}
                                             onClick={() => choose(item.level)}
                                             onKeyDown={event => {
                                                 if (event.key === 'Enter' || event.key === ' ') {
@@ -56,7 +54,9 @@ export default function DisplayTroubleshooter({ onClose }: { onClose: () => void
                                                 }
                                             }}
                                         >
-                                            <div className="small text-secondary">{item.label}</div>
+                                            <div className="small text-secondary">
+                                                {item.level === '0' ? t('trouble.basic') : item.label}
+                                            </div>
                                             <div className="nom-char-medium">{item.samples}</div>
                                         </div>
                                     </div>

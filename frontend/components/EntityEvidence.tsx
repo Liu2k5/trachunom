@@ -3,6 +3,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/components/I18nProvider';
 import type { ImageEvidence } from '@/lib/types';
 
 type NaturalSize = { width: number; height: number };
@@ -13,6 +14,7 @@ type NaturalSize = { width: number; height: number };
  * ảnh gốc và thông tin vùng được chọn.
  */
 function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
+    const { t } = useI18n();
     const [natural, setNatural] = useState<NaturalSize>();
     const imageRef = useRef<HTMLImageElement>(null);
 
@@ -67,7 +69,7 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
                         ref={imageRef}
                         className={`entity-evidence__image${cropped ? ' entity-evidence__image--crop' : ''}`}
                         src={source}
-                        alt={sourceName ? `Dẫn chứng: ${sourceName}` : `Dẫn chứng ${index + 1}`}
+                        alt={sourceName ? t('evidence.alt', { name: sourceName }) : t('evidence.altIndex', { index: index + 1 })}
                         loading="lazy"
                         onLoad={event =>
                             setNatural({
@@ -79,7 +81,7 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
                     {!cropped && markStyle && <span className="entity-evidence__mark" style={markStyle} />}
                 </>
             ) : (
-                <span className="entity-evidence__missing">Chưa có ảnh</span>
+                <span className="entity-evidence__missing">{t('evidence.noImage')}</span>
             )}
         </span>
     );
@@ -87,7 +89,7 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
     return (
         <figure className="entity-evidence">
             {mediaHref ? (
-                <Link className="entity-evidence__frame" href={mediaHref} title="Xem ảnh gốc và vùng được chọn">
+                <Link className="entity-evidence__frame" href={mediaHref} title={t('evidence.viewOriginalTitle')}>
                     {frame}
                 </Link>
             ) : (
@@ -95,12 +97,12 @@ function EvidenceItem({ item, index }: { item: ImageEvidence; index: number }) {
             )}
 
             <figcaption className="entity-evidence__caption small text-secondary">
-                <span>{sourceName || 'Nguồn không rõ'}</span>
-                {item.page != null && <span> · tr. {item.page}</span>}
+                <span>{sourceName || t('evidence.unknownSource')}</span>
+                {item.page != null && <span>{t('entity.examplePage', { page: item.page })}</span>}
                 {mediaHref && (
                     <>
                         {' · '}
-                        <Link href={mediaHref}>Xem ảnh gốc</Link>
+                        <Link href={mediaHref}>{t('evidence.viewOriginal')}</Link>
                     </>
                 )}
             </figcaption>

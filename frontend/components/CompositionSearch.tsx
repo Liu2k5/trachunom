@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import GlyphShape from '@/components/GlyphShape';
-import { IDS_OPERATORS, IDS_OPERATOR_HINTS, collectLeaves, normalizeIdsComponents, parseIdsTree } from '@/lib/ids';
+import { useI18n } from '@/components/I18nProvider';
+import { IDS_OPERATORS, collectLeaves, normalizeIdsComponents, parseIdsTree } from '@/lib/ids';
+import { IDS_OPERATOR_KEY } from '@/lib/i18n';
 import type { CompositionMatch, EntitySummary } from '@/lib/types';
 
 type Candidate = {
@@ -54,6 +56,7 @@ export default function CompositionSearch({
     initialFormula?: string;
 }) {
     const router = useRouter();
+    const { t } = useI18n();
     const [open, setOpen] = useState(initialOpen);
     const [formula, setFormula] = useState(initialFormula);
     const [qnguQuery, setQnguQuery] = useState('');
@@ -205,22 +208,18 @@ export default function CompositionSearch({
     return (
         <section className="mb-4">
             <div className="section-head">
-                <h2>Ghép cấu tạo chữ</h2>
+                <h2>{t('compose.heading')}</h2>
                 <button
                     type="button"
                     className="btn btn-sm btn-outline-secondary"
                     aria-expanded={open}
                     onClick={() => setOpen(value => !value)}
                 >
-                    {open ? 'Ẩn bảng ghép' : 'Mở bảng ghép'}
+                    {open ? t('compose.hide') : t('compose.show')}
                 </button>
             </div>
 
-            {!open && (
-                <p className="text-secondary small mb-0">
-                    Ghép các bộ thành chữ mới: chèn ký tự bao (⿰ ⿱ ⿲ …) và các bộ, rồi xem chữ nào đã có trong dữ liệu.
-                </p>
-            )}
+            {!open && <p className="text-secondary small mb-0">{t('compose.intro')}</p>}
 
             {open && (
                 <div className="border rounded p-3">
@@ -228,19 +227,17 @@ export default function CompositionSearch({
                     <div className="d-flex flex-wrap align-items-end gap-2">
                         <div className="flex-grow-1" style={{ minWidth: '220px' }}>
                             <label className="form-label small mb-1" htmlFor="composition-formula">
-                                Công thức cấu tạo
+                                {t('compose.formulaLabel')}
                             </label>
                             <input
                                 id="composition-formula"
                                 ref={inputRef}
                                 className="form-control"
-                                placeholder="⿰氵木"
+                                placeholder={t('compose.formulaPlaceholder')}
                                 value={formula}
                                 onChange={event => setFormula(event.target.value)}
                             />
-                            <div className="form-text">
-                                Ký tự bao đứng trước, theo sau là các bộ — ví dụ ⿰氵木 (thuỷ + mộc).
-                            </div>
+                            <div className="form-text">{t('compose.formulaHint')}</div>
                         </div>
                         <button
                             type="button"
@@ -248,10 +245,10 @@ export default function CompositionSearch({
                             onClick={removeLastCharacter}
                             disabled={!formula}
                         >
-                            ⌫ Xoá một ký tự
+                            {t('compose.removeOne')}
                         </button>
                         <button type="button" className="btn btn-outline-secondary" onClick={() => setFormula('')} disabled={!formula}>
-                            Xoá hết
+                            {t('compose.clearAll')}
                         </button>
                         <button
                             type="button"
@@ -259,13 +256,13 @@ export default function CompositionSearch({
                             disabled={!formula.trim()}
                             onClick={() => router.push(`/search?q=${encodeURIComponent(formula.trim())}`)}
                         >
-                            Tra xâu này
+                            {t('compose.searchFormula')}
                         </button>
                     </div>
 
                     {/* Hàng 2: xem trước hình chữ ghép từ công thức */}
                     <div className="d-flex flex-wrap align-items-center gap-3 mt-3">
-                        <div className="composition-preview" title="Xem trước cấu tạo">
+                        <div className="composition-preview" title={t('compose.previewTitle')}>
                             {complete && normalizedFormula ? (
                                 <GlyphShape ids={normalizedFormula} sizeEm={4} />
                             ) : (
@@ -273,8 +270,7 @@ export default function CompositionSearch({
                             )}
                         </div>
                         <div className="small text-secondary" style={{ maxWidth: '26rem' }}>
-                            Xem trước hình chữ ghép từ công thức. Bộ nào chưa có chữ hiển thị được sẽ
-                            được tách tiếp thành các bộ con; phần không hiển thị được hiện dấu “—”.
+                            {t('compose.previewHint')}
                         </div>
                     </div>
 
@@ -285,7 +281,7 @@ export default function CompositionSearch({
                                 key={operator}
                                 type="button"
                                 className="btn btn-sm btn-outline-secondary nom-char-medium"
-                                title={IDS_OPERATOR_HINTS[operator]}
+                                title={`${operator} — ${t(IDS_OPERATOR_KEY[operator] ?? 'ids.op.horizontal')}`}
                                 onClick={() => insert(operator)}
                             >
                                 {operator}
@@ -296,32 +292,33 @@ export default function CompositionSearch({
                     {/* Hàng 4: tra chữ theo âm đọc */}
                     <div className="mt-3">
                         <label className="form-label small mb-1" htmlFor="composition-pronunciation">
-                            Tìm chữ theo âm đọc để chèn
+                            {t('compose.findLabel')}
                         </label>
                         <input
                             id="composition-pronunciation"
                             className="form-control"
-                            placeholder="thuỷ mộc trời…"
+                            placeholder={t('compose.pronunciationPlaceholder')}
                             value={qnguQuery}
                             onChange={event => setQnguQuery(event.target.value)}
                         />
                         <div className="form-text">
                             {pronunciationTokens.length > 1
-                                ? `Đang tra “${activePronunciation}” — còn ${pronunciationTokens.length - 1} âm đọc phía sau`
-                                : 'Có thể nhập nhiều âm đọc, cách nhau bằng dấu cách'}
+                                ? t('compose.pronunciationMulti', {
+                                      current: activePronunciation,
+                                      remaining: pronunciationTokens.length - 1,
+                                  })
+                                : t('compose.pronunciationHint')}
                         </div>
 
                         <div className="d-flex flex-wrap gap-2 mt-2" style={{ maxHeight: '16em', overflowY: 'auto' }}>
-                            {loading && <span className="small text-secondary">Đang tìm…</span>}
+                            {loading && <span className="small text-secondary">{t('compose.searching')}</span>}
                             {!loading && activePronunciation && candidates.length === 0 && (
                                 <span className="small text-secondary">
-                                    Không tìm thấy chữ phù hợp cho âm “{activePronunciation}”.
+                                    {t('compose.noCandidate', { pronunciation: activePronunciation })}
                                 </span>
                             )}
                             {!activePronunciation && (
-                                <span className="small text-secondary">
-                                    Gõ âm đọc của một bộ (ví dụ “thuỷ”, “mộc”) rồi bấm để chèn vào công thức.
-                                </span>
+                                <span className="small text-secondary">{t('compose.pronunciationPrompt')}</span>
                             )}
                             {candidates.map(candidate => (
                                 <button
@@ -345,12 +342,14 @@ export default function CompositionSearch({
                     <div className="mt-3">
                         <div className="small text-secondary mb-1">
                             {formula && !complete
-                                ? 'Công thức còn thiếu bộ — chưa tra được chữ đã có.'
-                                : `Chữ đã có trong dữ liệu${leafCount > 0 ? ` (${leafCount} bộ)` : ''}`}
+                                ? t('compose.formulaIncomplete')
+                                : leafCount > 0
+                                  ? t('compose.existingCharsCount', { count: leafCount })
+                                  : t('compose.existingChars')}
                         </div>
-                        {loadingMatches && <span className="small text-secondary">Đang tra…</span>}
+                        {loadingMatches && <span className="small text-secondary">{t('compose.searchingMatches')}</span>}
                         {!loadingMatches && complete && matches.length === 0 && (
-                            <span className="small text-secondary">Chưa có chữ nào trong dữ liệu khớp với cấu tạo này.</span>
+                            <span className="small text-secondary">{t('compose.noMatches')}</span>
                         )}
                         {matches.length > 0 && (
                             <span className="entity-strip">
@@ -362,7 +361,9 @@ export default function CompositionSearch({
                                             title={match.ids}
                                         >
                                             <span className="nom-glyph nom-glyph--md">
-                                                <span className="nom-glyph__qngu">{match.exact ? 'khớp' : 'gần'}</span>
+                                                <span className="nom-glyph__qngu">
+                                                    {match.exact ? t('compose.matchExact') : t('compose.matchNear')}
+                                                </span>
                                                 <span className="nom-glyph__hnom nom-char-medium">{match.character}</span>
                                             </span>
                                         </Link>
@@ -372,7 +373,7 @@ export default function CompositionSearch({
                         )}
                         {normalizedFormula && normalizedFormula !== formula && (
                             <div className="small text-secondary mt-1">
-                                Dạng chuẩn dùng để tra: <code className="nom-ids">{normalizedFormula}</code>
+                                {t('compose.normalized')} <code className="nom-ids">{normalizedFormula}</code>
                             </div>
                         )}
                     </div>

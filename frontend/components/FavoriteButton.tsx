@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { FAVORITES_CHANGED, isFavorite, toggleFavorite } from '@/lib/favorites';
+import { useI18n } from '@/components/I18nProvider';
 
 /**
  * Nút đánh dấu sao một mục từ: bấm để thêm/bỏ khỏi danh sách hiển thị ở trang chủ.
@@ -16,6 +17,7 @@ export default function FavoriteButton({
     hnom?: string;
 }) {
     const [starred, setStarred] = useState(false);
+    const { t } = useI18n();
 
     useEffect(() => {
         const sync = () => setStarred(isFavorite(id));
@@ -28,12 +30,12 @@ export default function FavoriteButton({
         <button
             type="button"
             className={`btn btn-sm ${starred ? 'btn-warning' : 'btn-outline-secondary'} ms-2 align-middle`}
-            title={starred ? 'Bỏ đánh dấu mục từ này' : 'Đánh dấu mục từ này để mở nhanh từ trang chủ'}
+            title={starred ? t('fav.unstarTitle') : t('fav.starTitle')}
             aria-pressed={starred}
             onClick={() => setStarred(toggleFavorite({ id, label, hnom }))}
         >
             <span aria-hidden="true">{starred ? '★' : '☆'}</span>{' '}
-            <span className="small">{starred ? 'Đã đánh dấu' : 'Đánh dấu'}</span>
+            <span className="small">{starred ? t('fav.starred') : t('fav.star')}</span>
         </button>
     );
 }

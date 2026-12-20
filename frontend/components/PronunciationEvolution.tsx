@@ -1,3 +1,6 @@
+'use client';
+
+import { useI18n } from '@/components/I18nProvider';
 import type { PronunciationEvolutionNode } from '@/lib/types';
 
 /**
@@ -14,12 +17,13 @@ export default function PronunciationEvolution({
     node?: PronunciationEvolutionNode;
     pronunciationString?: string;
 }) {
+    const { t } = useI18n();
     const current = node?.pronunciationString ?? pronunciationString ?? '';
     const ancestors = (node?.ancestors ?? []).filter(item => item != null);
     const descendants = (node?.descendants ?? []).filter(item => item != null);
 
     if (!current && ancestors.length === 0 && descendants.length === 0) {
-        return <p className="text-secondary small mb-0">Chưa có dữ liệu.</p>;
+        return <p className="text-secondary small mb-0">{t('common.noData')}</p>;
     }
 
     return (

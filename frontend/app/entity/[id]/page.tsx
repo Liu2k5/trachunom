@@ -19,6 +19,8 @@ import {
     loadEntityEvolutionBranches,
 } from '@/lib/api';
 import type { EntitySummary } from '@/lib/types';
+import { getLocale } from '@/lib/i18n-server';
+import { translate } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,8 +29,11 @@ type PageProps = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: PageProps) {
     const { id } = await params;
     const entity = await getEntity(id).catch(() => undefined);
+    const locale = await getLocale();
+    const entry = translate(locale, 'entity.notFound');
+    const site = translate(locale, 'site.name');
     return {
-        title: entity ? `${entity.qnguString ?? 'Mục từ'} — Tra Chữ Nôm` : 'Mục từ — Tra Chữ Nôm',
+        title: entity ? `${entity.qnguString ?? entry} — ${site}` : `${entry} — ${site}`,
     };
 }
 
@@ -63,6 +68,9 @@ export default async function EntityPage({ params }: PageProps) {
     if (!entity) {
         notFound();
     }
+    const locale = await getLocale();
+    const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
+        translate(locale, key, params);
 
     const structureId = entity.structure?.id;
     const structure = structureId != null ? await getStructure(structureId).catch(() => undefined) : undefined;
@@ -99,7 +107,7 @@ export default async function EntityPage({ params }: PageProps) {
     return (
         <div>
             <div className="d-flex flex-wrap align-items-center gap-2">
-                <h1 className="mb-0">{entity.qnguString || 'Mục từ'}</h1>
+                <h1 className="mb-0">{entity.qnguString || t('entity.notFound')}</h1>
                 {entity.id != null && (
                     <FavoriteButton
                         id={entity.id}
@@ -138,30 +146,30 @@ export default async function EntityPage({ params }: PageProps) {
                             {character && codepoint != null ? (
                                 <>
                                     <tr>
-                                        <th scope="row">Mã Unicode</th>
+                                        <th scope="row">{t('entity.unicode')}</th>
                                         <td>
                                             <code>U+{codepoint.toString(16).toUpperCase()}</code>
                                         </td>
                                     </tr>
                                     <tr>
-                                        <th scope="row">Bộ thủ</th>
+                                        <th scope="row">{t('entity.radical')}</th>
                                         <td>
                                             {radicalGlyph
-                                                ? `${radicalGlyph}${radical?.strokeNumber != null ? ` (${radical.strokeNumber} nét)` : ''}`
+                                                ? `${radicalGlyph}${radical?.strokeNumber != null ? ` (${t('entity.strokeCount', { count: radical.strokeNumber })})` : ''}`
                                                 : '—'}
                                         </td>
                                     </tr>
                                     <tr>
-                                        <th scope="row">Số nét</th>
+                                        <th scope="row">{t('entity.strokes')}</th>
                                         <td>
                                             {character.totalStrokeNumber ?? '—'}
                                             {character.additionalStrokeNumber != null
-                                                ? ` (bộ thủ + ${character.additionalStrokeNumber})`
+                                                ? t('entity.radicalPlus', { count: character.additionalStrokeNumber })
                                                 : ''}
                                         </td>
                                     </tr>
                                     <tr>
-                                        <th scope="row">IDS</th>
+                                        <th scope="row">{t('entity.ids')}</th>
                                         <td>
                                             <code className="nom-ids">{ids || '—'}</code>
                                         </td>
@@ -169,8 +177,8 @@ export default async function EntityPage({ params }: PageProps) {
                                 </>
                             ) : (
                                 <tr>
-                                    <th scope="row">Thông tin chữ</th>
-                                    <td>Chưa được mã hóa</td>
+                                    <th scope="row">{t('entity.charInfo')}</th>
+                                    <td>{t('entity.notEncoded')}</td>
                                 </tr>
                             )}
                         </tbody>
@@ -181,7 +189,7 @@ export default async function EntityPage({ params }: PageProps) {
                 <section>
                     {!isCompound && (
                         <div className="section-head">
-                            <h2>Cấu tạo</h2>
+                            <h2>{t('entity.structure')}</h2>
                             {structure && <StructureGuide operator={structure.operator} ids={ids} />}
                         </div>
                     )}
@@ -192,11 +200,12 @@ export default async function EntityPage({ params }: PageProps) {
                             </div>
                         ) : structure ? (
                             <p className="mb-0">
-                                Cấu tạo gồm ký tự bao <span className="nom-char-medium">{structure.operator ?? '—'}</span>
+                                {t('entity.structureWithOperator')}{' '}
+                                <span className="nom-char-medium">{structure.operator ?? '—'}</span>
                                 {parts.length > 0 && (
                                     <>
                                         {' '}
-                                        với các bộ:{' '}
+                                        {t('entity.withParts')}{' '}
                                         {parts.map((part, index) => (
                                             <span key={index} className="nom-char-medium me-2">
                                                 {part || '∅'}
@@ -206,7 +215,7 @@ export default async function EntityPage({ params }: PageProps) {
                                 )}
                             </p>
                         ) : (
-                            <p className="text-secondary">Chưa có dữ liệu cấu tạo.</p>
+                            <p className="text-secondary">{t('entity.noStructure')}</p>
                         )
                     ) 
                 }
@@ -215,7 +224,7 @@ export default async function EntityPage({ params }: PageProps) {
 
                 {(entity.pronunciation?.pronunciationString || pronunciationEvolution) && (
                     <section>
-                        <h2>Diễn biến âm đọc</h2>
+                        <h2>{t('entity.pronunciationEvolution')}</h2>
                         <PronunciationEvolution
                             node={pronunciationEvolution}
                             pronunciationString={entity.pronunciation?.pronunciationString}
@@ -224,57 +233,57 @@ export default async function EntityPage({ params }: PageProps) {
                 )}
 
                 <section>
-                    <h2>Ý nghĩa</h2>
+                    <h2>{t('entity.meaning')}</h2>
                     <MeaningEvolution meaning={entity.meaning} fallback={explanations} />
                 </section>
 
                 {(entity.sources?.length ?? 0) > 0 && (
                     <section>
-                        <h2>Thời gian xuất hiện</h2>
+                        <h2>{t('entity.timeline')}</h2>
                         <EntityTimeline sources={entity.sources} />
                     </section>
                 )}
 
                 <section>
-                    <h2>Từ đồng nghĩa</h2>
+                    <h2>{t('entity.synonyms')}</h2>
                     <EntityGlyphList items={entity.synonyms} />
                 </section>
 
                 <section>
-                    <h2>Dị thể</h2>
+                    <h2>{t('entity.variants')}</h2>
                     <EntityGlyphList items={entity.variants} />
                 </section>
 
                 <section>
-                    <h2>Làm hình bàng</h2>
+                    <h2>{t('entity.beingSemantic')}</h2>
                     <EntityGlyphList items={entity.beingSemanticComponents} />
                 </section>
 
                 <section>
-                    <h2>Làm thanh bàng</h2>
+                    <h2>{t('entity.beingPhonetic')}</h2>
                     <EntityGlyphList items={entity.beingPhoneticComponents} />
                 </section>
 
-                <SameComponentSection title="Cùng hình bàng" groups={entity.havingSameSemanticComponents} />
-                <SameComponentSection title="Cùng thanh bàng" groups={entity.havingSamePhoneticComponents} />
+                <SameComponentSection title={t('entity.sameSemantic')} groups={entity.havingSameSemanticComponents} />
+                <SameComponentSection title={t('entity.samePhonetic')} groups={entity.havingSamePhoneticComponents} />
 
                 {evolutionBranches.length > 0 && (
                     <section>
-                        <h2>Diễn biến</h2>
+                        <h2>{t('entity.evolution')}</h2>
                         <EntityEvolution branches={evolutionBranches} />
                     </section>
                 )}
 
                 {(entity.evidences?.length ?? 0) > 0 && (
                     <section>
-                        <h2>Dẫn chứng hình ảnh</h2>
+                        <h2>{t('entity.evidence')}</h2>
                         <EntityEvidence items={entity.evidences} />
                     </section>
                 )}
 
                 {(entity.examples?.length ?? 0) > 0 && (
                     <section>
-                        <h2>Ví dụ</h2>
+                        <h2>{t('entity.examples')}</h2>
                         <ul className="mb-0">
                             {entity.examples?.map((example, index) => {
                                 const words = (example.exampleWords ?? [])
@@ -291,7 +300,7 @@ export default async function EntityPage({ params }: PageProps) {
                                         {(example.sourceNameQngu || example.page != null) && (
                                             <div className="small text-secondary">
                                                 {example.sourceNameQngu}
-                                                {example.page != null ? `, tr. ${example.page}` : ''}
+                                                {example.page != null ? t('entity.examplePage', { page: example.page }) : ''}
                                             </div>
                                         )}
                                     </li>

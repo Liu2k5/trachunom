@@ -1,10 +1,17 @@
 import type { Metadata } from 'next';
 import MediaViewer from '@/components/MediaViewer';
+import { getLocale } from '@/lib/i18n-server';
+import { translate } from '@/lib/i18n';
 
-export const metadata: Metadata = {
-    title: 'Ảnh dẫn chứng · Tra Chữ Nôm',
-    description: 'Xem ảnh gốc của trang tư liệu và vùng được đánh dấu cho một chữ.',
-};
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+    const locale = await getLocale();
+    return {
+        title: translate(locale, 'media.metaTitle'),
+        description: translate(locale, 'site.description'),
+    };
+}
 
 /** Trang xem ảnh gốc: `/media?image={id}&entity={id}&mark={id}`. */
 export default async function MediaPage({

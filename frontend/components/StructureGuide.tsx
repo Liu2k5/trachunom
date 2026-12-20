@@ -1,24 +1,10 @@
 'use client';
 
 import {useState} from 'react';
+import {useI18n} from '@/components/I18nProvider';
+import {IDS_OPERATOR_KEY} from '@/lib/i18n';
 
-/** Ý nghĩa các ký tự bao (IDS operator). */
-const OPERATORS: [string, string][] = [
-    ['⿰', 'trái | phải'],
-    ['⿱', 'trên / dưới'],
-    ['⿲', 'trái | giữa | phải'],
-    ['⿳', 'trên / giữa / dưới'],
-    ['⿴', 'bao quanh'],
-    ['⿵', 'bao phía trên'],
-    ['⿶', 'bao phía dưới'],
-    ['⿷', 'bao bên trái'],
-    ['⿸', 'bao trên–trái'],
-    ['⿹', 'bao trên–phải'],
-    ['⿺', 'bao dưới–trái'],
-    ['⿼', 'bao bên phải'],
-    ['⿽', 'bao dưới–phải'],
-    ['⿻', 'chồng lên nhau'],
-];
+const OPERATORS = ['⿰', '⿱', '⿲', '⿳', '⿴', '⿵', '⿶', '⿷', '⿸', '⿹', '⿺', '⿼', '⿽', '⿻'];
 
 /**
  * Nút "Hướng dẫn đọc" bên phải tiêu đề mục Cấu tạo.
@@ -26,7 +12,8 @@ const OPERATORS: [string, string][] = [
  */
 export default function StructureGuide({operator, ids}: {operator?: string; ids?: string}) {
     const [open, setOpen] = useState(false);
-    const operatorMeaning = OPERATORS.find(([symbol]) => symbol === operator)?.[1];
+    const {t} = useI18n();
+    const operatorMeaning = operator && IDS_OPERATOR_KEY[operator] ? t(IDS_OPERATOR_KEY[operator]) : undefined;
 
     return (
         <>
@@ -36,60 +23,56 @@ export default function StructureGuide({operator, ids}: {operator?: string; ids?
                 aria-expanded={open}
                 onClick={() => setOpen(value => !value)}
             >
-                {open ? 'Ẩn hướng dẫn' : 'Hướng dẫn đọc'}
+                {open ? t('guide.hide') : t('guide.show')}
             </button>
 
             {open && (
                 <div className="structure-guide__panel card">
                     <div className="card-body py-3">
-                        <p className="mb-2 small">
-                            Mỗi ô trong sơ đồ là một bộ. Ô trên cùng là cả chữ; các ô bên dưới là những bộ
-                            tạo nên nó, xếp theo đúng vị trí mà <em>ký tự bao</em> quy định.
-                        </p>
+                        <p className="mb-2 small">{t('guide.about')}</p>
 
                         {(operator || ids) && (
                             <p className="mb-2 small">
                                 {operator && (
                                     <>
-                                        Ký tự bao của chữ này: <span className="nom-char-medium">{operator}</span>
+                                        {t('guide.operatorPrefix')}{' '}
+                                        <span className="nom-char-medium">{operator}</span>
                                         {operatorMeaning ? ` (${operatorMeaning})` : ''}.{' '}
                                     </>
                                 )}
                                 {ids && (
                                     <>
-                                        Xâu mô tả tự hình (IDS): <code className="nom-ids">{ids}</code>
+                                        {t('guide.idsPrefix')} <code className="nom-ids">{ids}</code>
                                     </>
                                 )}
                             </p>
                         )}
 
-                        <p className="mb-1 small fw-semibold">Màu trong sơ đồ</p>
+                        <p className="mb-1 small fw-semibold">{t('guide.colorsTitle')}</p>
                         <ul className="list-unstyled small mb-3">
                             <li>
                                 <span className="structure-guide__swatch structure-guide__swatch--semantic" />
-                                Hình bàng — bộ gợi nghĩa
+                                {t('guide.semantic')}
                             </li>
                             <li>
                                 <span className="structure-guide__swatch structure-guide__swatch--phonetic" />
-                                Thanh bàng — bộ gợi âm
+                                {t('guide.phonetic')}
                             </li>
                             <li>
                                 <span className="structure-guide__swatch structure-guide__swatch--other" />
-                                Bộ khác
+                                {t('guide.other')}
                             </li>
                         </ul>
 
-                        <p className="mb-1 small fw-semibold">Cách đọc ký tự bao</p>
-                        <p className="text-secondary small mb-2">
-                            Đọc theo thứ tự tiền tố: ký tự bao đứng trước, rồi lần lượt các bộ theo đúng
-                            vị trí. Ví dụ <code>⿰A B</code> là chữ ghép A ở bên trái và B ở bên phải;
-                            {' '}<code>⿱A B</code> là A ở trên, B ở dưới.
-                        </p>
+                        <p className="mb-1 small fw-semibold">{t('guide.readingTitle')}</p>
+                        <p className="text-secondary small mb-2">{t('guide.readingText')}</p>
                         <div className="structure-guide__operators">
-                            {OPERATORS.map(([symbol, meaning]) => (
+                            {OPERATORS.map(symbol => (
                                 <div key={symbol} className="structure-guide__operator">
                                     <span className="nom-char-medium">{symbol}</span>
-                                    <span className="small text-secondary">{meaning}</span>
+                                    <span className="small text-secondary">
+                                        {IDS_OPERATOR_KEY[symbol] ? t(IDS_OPERATOR_KEY[symbol]) : ''}
+                                    </span>
                                 </div>
                             ))}
                         </div>

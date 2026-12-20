@@ -1,14 +1,18 @@
+import type { Metadata } from 'next';
 import CompositionSearch from '@/components/CompositionSearch';
 import SearchForm from '@/components/SearchForm';
 import NomGlyph from '@/components/NomGlyph';
 import { searchEntities } from '@/lib/api';
 import { correct } from '@/lib/inputUtils';
+import { getLocale } from '@/lib/i18n-server';
+import { translate } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-    title: 'Kết quả tra cứu — Tra Chữ Nôm',
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const locale = await getLocale();
+    return { title: translate(locale, 'search.metaTitle') };
+}
 
 /** Ký tự bao IDS: công thức cấu tạo không đi qua bước sửa lỗi gõ quốc ngữ. */
 const IDS_OPERATOR_PATTERN = /[\u2FF0-\u2FFF]/;
@@ -23,6 +27,9 @@ export default async function SearchPage({
     // Chuẩn hoá cách gõ quốc ngữ như ô tìm kiếm của bản Vaadin (f → ph, j → gi, …),
     // trừ khi người dùng đang tra bằng xâu cấu tạo (IDS).
     const query = rawQuery && !IDS_OPERATOR_PATTERN.test(rawQuery) ? correct(rawQuery).trim() : rawQuery;
+    const locale = await getLocale();
+    const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
+        translate(locale, key, params);
 
     let results: Awaited<ReturnType<typeof searchEntities>> = [];
     let error: string | undefined;
@@ -30,13 +37,13 @@ export default async function SearchPage({
         try {
             results = await searchEntities(query);
         } catch {
-            error = 'Không kết nối được tới máy chủ dữ liệu. Vui lòng thử lại sau.';
+            error = t('search.connectionError');
         }
     }
 
     return (
         <div>
-            <h1>Tra cứu</h1>
+            <h1>{t('search.heading')}</h1>
 
             <div className="my-3">
                 <SearchForm defaultValue={query} />
@@ -44,7 +51,7 @@ export default async function SearchPage({
 
             <CompositionSearch initialOpen={compose === '1'} initialFormula={IDS_OPERATOR_PATTERN.test(query) ? query : ''} />
 
-            {!query && <p className="text-secondary">Nhập từ cần tra ở ô phía trên.</p>}
+            {!query && <p className="text-secondary">{t('search.enterQuery')}</p>}
 
             {query && error && (
                 <div className="alert alert-warning" role="alert">
@@ -53,15 +60,13 @@ export default async function SearchPage({
             )}
 
             {query && !error && results.length === 0 && (
-                <p>
-                    Không tìm thấy kết quả nào cho <strong>{query}</strong>.
-                </p>
+                <p>{t('search.noResults', { query })}</p>
             )}
 
             {query && results.length > 0 && (
                 <>
                     <p className="text-secondary small mb-2">
-                        {results.length} kết quả cho <strong>{query}</strong>
+                        {t('search.resultsCount', { count: results.length, query })}
                     </p>
                     <ul className="list-unstyled wiki-list">
                         {results.map((item, index) => (

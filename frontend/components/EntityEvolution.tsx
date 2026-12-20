@@ -1,4 +1,7 @@
+'use client';
+
 import NomGlyph from '@/components/NomGlyph';
+import {useI18n} from '@/components/I18nProvider';
 import type {EntityEvolutionBranch} from '@/lib/types';
 
 /**
@@ -21,11 +24,12 @@ export default function EntityEvolution({branches}: {branches: EntityEvolutionBr
 }
 
 function EntityEvolutionCard({branch}: {branch: EntityEvolutionBranch}) {
+    const {t} = useI18n();
     const from = branch.fromEntity;
 
     return (
         <div className="entity-evo__card">
-            <div className="entity-evo__desc">{branch.description || 'Biến đổi'}</div>
+            <div className="entity-evo__desc">{branch.description || t('evo.fallback')}</div>
             <div className="entity-evo__glyph">
                 {from ? (
                     <NomGlyph

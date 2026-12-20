@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { FAVORITES_CHANGED, readFavorites, removeFavorite } from '@/lib/favorites';
 import type { FavoriteEntity } from '@/lib/favorites';
+import { useI18n } from '@/components/I18nProvider';
 
 /**
  * Danh sách mục từ đã đánh dấu ở cột phải trang chủ (thay cho mục lục).
@@ -11,6 +12,7 @@ import type { FavoriteEntity } from '@/lib/favorites';
  */
 export default function FavoriteList() {
     const [items, setItems] = useState<FavoriteEntity[] | undefined>(undefined);
+    const { t } = useI18n();
 
     useEffect(() => {
         const sync = () => setItems(readFavorites());
@@ -25,13 +27,14 @@ export default function FavoriteList() {
 
     return (
         <div className="card">
-            <div className="card-header py-2 fw-semibold">Mục từ đã đánh dấu</div>
+            <div className="card-header py-2 fw-semibold">{t('fav.title')}</div>
             {items == null ? (
-                <div className="card-body py-2 small text-secondary">Đang tải…</div>
+                <div className="card-body py-2 small text-secondary">{t('fav.loading')}</div>
             ) : items.length === 0 ? (
                 <div className="card-body py-2 small text-secondary mb-0">
-                    Chưa <strong>Đánh dấu</strong> <span aria-hidden="true">☆</span>{' '}
-                    mục từ nào.
+                    {t('fav.emptyPrefix')}
+                    <strong>{t('fav.emptyStrong')}</strong> <span aria-hidden="true">☆</span>{' '}
+                    {t('fav.emptySuffix')}
                 </div>
             ) : (
                 <ul className="list-group list-group-flush small">
@@ -43,7 +46,7 @@ export default function FavoriteList() {
                             <Link
                                 className="flex-grow-1 text-decoration-none text-reset"
                                 href={`/entity/${item.id}`}
-                                title={item.label ?? `Mục từ #${item.id}`}
+                                title={item.label ?? t('fav.itemTitle', { id: item.id })}
                             >
                                 {item.hnom ? (
                                     <span className="nom-char-medium me-1">{item.hnom}</span>
@@ -53,7 +56,7 @@ export default function FavoriteList() {
                             <button
                                 type="button"
                                 className="btn btn-sm btn-link text-secondary p-0"
-                                title="Bỏ đánh dấu"
+                                title={t('fav.removeTitle')}
                                 onClick={() => removeFavorite(item.id)}
                             >
                                 ✕

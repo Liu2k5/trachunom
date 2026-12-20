@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import AppearanceControls from '@/components/AppearanceControls';
 import DisplayTroubleshooter from '@/components/DisplayTroubleshooter';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import ThemeToggle from '@/components/ThemeToggle';
+import { useI18n } from '@/components/I18nProvider';
 import type { ContentWidth, FontSize } from '@/lib/appearance';
 import type { Theme } from '@/lib/theme';
 
@@ -18,17 +20,19 @@ export default function AppToolbar({
     contentWidth: ContentWidth;
 }) {
     const [troubleshooterOpen, setTroubleshooterOpen] = useState(false);
+    const { t } = useI18n();
 
     return (
         <div className="d-flex flex-wrap align-items-center gap-2">
+            <LanguageSwitcher />
             <AppearanceControls fontSize={fontSize} contentWidth={contentWidth} />
             <button
                 type="button"
                 className="btn btn-sm btn-outline-secondary"
-                title="Kiểm tra khả năng hiển thị chữ Hán của trình duyệt"
+                title={t('toolbar.troubleshootTitle')}
                 onClick={() => setTroubleshooterOpen(true)}
             >
-                空𧡊字？
+                {t('toolbar.troubleshootButton')}
             </button>
             <ThemeToggle initialTheme={theme} />
             {troubleshooterOpen && <DisplayTroubleshooter onClose={() => setTroubleshooterOpen(false)} />}

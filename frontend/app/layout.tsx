@@ -2,15 +2,21 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import AppToolbar from '@/components/AppToolbar';
+import I18nProvider from '@/components/I18nProvider';
 import { CONTENT_WIDTH_COOKIE, FONT_SIZE_COOKIE, isContentWidth, isFontSize } from '@/lib/appearance';
 import { isTheme, THEME_COOKIE } from '@/lib/theme';
+import { getLocale } from '@/lib/i18n-server';
+import { translate } from '@/lib/i18n';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './globals.css';
 
-export const metadata: Metadata = {
-    title: 'Tra Chữ Nôm',
-    description: 'Tra cứu chữ Nôm: chữ viết, cách đọc, ý nghĩa và cấu tạo.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const locale = await getLocale();
+    return {
+        title: translate(locale, 'site.name'),
+        description: translate(locale, 'site.description'),
+    };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
     const cookieStore = await cookies();
@@ -20,48 +26,54 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     const fontSize = isFontSize(cookieFontSize) ? cookieFontSize : 'normal';
     const cookieContentWidth = cookieStore.get(CONTENT_WIDTH_COOKIE)?.value;
     const contentWidth = isContentWidth(cookieContentWidth) ? cookieContentWidth : 'normal';
+    const locale = await getLocale();
+    const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
 
     return (
-        <html lang="vi" data-bs-theme={theme} data-font-size={fontSize} data-width={contentWidth}>
+        <html lang={locale} data-bs-theme={theme} data-font-size={fontSize} data-width={contentWidth}>
             <body>
-                <nav className="navbar navbar-expand bg-body border-bottom sticky-top shadow-sm">
-                    <div className="container">
-                        <Link className="navbar-brand fw-semibold" href="/">
-                            Tra Chữ Nôm
-                        </Link>
-                        <ul className="navbar-nav me-auto">
-                            <li className="nav-item">
-                                <Link className="nav-link" href="/">
-                                    Trang chủ
-                                </Link>
-                            </li>
-                            <li className="nav-item">
-                                <Link className="nav-link" href="/search">
-                                    Tra cứu
-                                </Link>
-                            </li>
-                            <li className="nav-item">
-                                <Link className="nav-link" href="/search?compose=1">
-                                    Ghép chữ
-                                </Link>
-                            </li>
-                            <li className="nav-item">
-                                <Link className="nav-link" href="/admin">
-                                    Quản lý
-                                </Link>
-                            </li>
-                        </ul>
-                        <AppToolbar theme={theme} fontSize={fontSize} contentWidth={contentWidth} />
-                    </div>
-                </nav>
+                <I18nProvider locale={locale}>
+                    <nav className="navbar navbar-expand bg-body border-bottom sticky-top shadow-sm">
+                        <div className="container">
+                            <Link className="navbar-brand fw-semibold" href="/">
+                                {t('site.name')}
+                            </Link>
+                            <ul className="navbar-nav me-auto">
+                                <li className="nav-item">
+                                    <Link className="nav-link" href="/">
+                                        {t('nav.home')}
+                                    </Link>
+                                </li>
+                                <li className="nav-item">
+                                    <Link className="nav-link" href="/search">
+                                        {t('nav.search')}
+                                    </Link>
+                                </li>
+                                <li className="nav-item">
+                                    <Link className="nav-link" href="/search?compose=1">
+                                        {t('nav.compose')}
+                                    </Link>
+                                </li>
+                                <li className="nav-item">
+                                    <Link className="nav-link" href="/admin">
+                                        {t('nav.admin')}
+                                    </Link>
+                                </li>
+                            </ul>
+                            <AppToolbar
+                                theme={theme}
+                                fontSize={fontSize}
+                                contentWidth={contentWidth}
+                            />
+                        </div>
+                    </nav>
 
-                <main className="container py-4">{children}</main>
+                    <main className="container py-4">{children}</main>
 
-                <footer className="border-top mt-5 py-3">
-                    <div className="container small text-secondary">
-                        Dữ liệu chữ Nôm do Hội Bảo tồn Di sản Nôm cung cấp và các nguồn tư liệu mở.
-                    </div>
-                </footer>
+                    <footer className="border-top mt-5 py-3">
+                        <div className="container small text-secondary">{t('footer.data')}</div>
+                    </footer>
+                </I18nProvider>
             </body>
         </html>
     );

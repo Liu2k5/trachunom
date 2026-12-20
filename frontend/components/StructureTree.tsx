@@ -1,3 +1,6 @@
+'use client';
+
+import { useI18n } from '@/components/I18nProvider';
 import type { StructureNode } from '@/lib/types';
 
 /**
@@ -6,6 +9,7 @@ import type { StructureNode } from '@/lib/types';
  * tô màu theo phân loại (hình bàng = đỏ, thanh bàng = xanh, khác = xám).
  */
 export default function StructureTree({ node }: { node: StructureNode }) {
+    const { t } = useI18n();
     const children = (node.children ?? []).filter(child => child != null);
     const classification = node.classification ?? 'root';
     const character = node.character ?? '';
@@ -21,7 +25,7 @@ export default function StructureTree({ node }: { node: StructureNode }) {
                     <a
                         className="struct-node__char"
                         href={`/search?q=${encodeURIComponent(character)}`}
-                        title={node.operator ? `Cấu tạo ${node.operator}` : character}
+                        title={node.operator ? t('structure.title', { operator: node.operator }) : character}
                     >
                         {character}
                     </a>

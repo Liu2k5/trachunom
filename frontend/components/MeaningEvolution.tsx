@@ -1,4 +1,7 @@
+'use client';
+
 import {Fragment} from 'react';
+import {useI18n} from '@/components/I18nProvider';
 import type {MeaningDto} from '@/lib/types';
 
 type MeaningLevel = {
@@ -53,9 +56,10 @@ export default function MeaningEvolution({
     meaning?: MeaningDto | null;
     fallback?: string[];
 }) {
+    const {t} = useI18n();
     const levels = collectMeaningLevels(meaning, fallback);
     if (levels.length === 0) {
-        return <p className="text-secondary mb-0">Chưa có dữ liệu.</p>;
+        return <p className="text-secondary mb-0">{t('common.noData')}</p>;
     }
 
     return (

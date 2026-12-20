@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useEffect, useRef, useState} from 'react';
 import type {CSSProperties} from 'react';
 import NomGlyph from './NomGlyph';
+import {useI18n} from '@/components/I18nProvider';
 import type {EntitySummary} from '@/lib/types';
 
 /** Thời gian giữ để coi là "nhấn giữ" (ms). */
@@ -19,6 +20,7 @@ const LONG_PRESS_MS = 450;
  * có thể lặp lại cùng một thực thể nhiều lần.
  */
 export default function EntityGlyphList({items, tight = false}: {items?: EntitySummary[]; tight?: boolean}) {
+    const {t} = useI18n();
     const list = (items ?? []).filter(item => item != null);
     const [tooltipIndex, setTooltipIndex] = useState<number | null>(null);
     const [tooltipShift, setTooltipShift] = useState(0);
@@ -81,7 +83,7 @@ export default function EntityGlyphList({items, tight = false}: {items?: EntityS
     };
 
     if (list.length === 0) {
-        return <p className="text-secondary small mb-0">Không có.</p>;
+        return <p className="text-secondary small mb-0">{t('common.none')}</p>;
     }
 
     return (

@@ -3,6 +3,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/components/I18nProvider';
 import type { MediaImage, MediaMark } from '@/lib/types';
 
 type NaturalSize = { width: number; height: number };
@@ -22,6 +23,7 @@ export default function MediaViewer({
     /** Mã vùng đánh dấu cần làm nổi (khi một chữ có nhiều vùng trên cùng ảnh). */
     markId?: string;
 }) {
+    const { t } = useI18n();
     const [image, setImage] = useState<MediaImage | null>(null);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
@@ -40,7 +42,7 @@ export default function MediaViewer({
         fetch(`/api/media/images/${encodeURIComponent(imageId)}`)
             .then(async response => {
                 if (!response.ok) {
-                    throw new Error(`Backend trả về ${response.status}`);
+                    throw new Error(t('media.loadError'));
                 }
                 return (await response.json()) as MediaImage;
             })
@@ -52,7 +54,7 @@ export default function MediaViewer({
             .catch(cause => {
                 if (!cancelled) {
                     setImage(null);
-                    setError(cause instanceof Error ? cause.message : 'Không tải được ảnh');
+                    setError(cause instanceof Error ? cause.message : t('media.loadError'));
                 }
             })
             .finally(() => {
@@ -63,7 +65,7 @@ export default function MediaViewer({
         return () => {
             cancelled = true;
         };
-    }, [imageId]);
+    }, [imageId, t]);
 
     // Ảnh trong cache có thể tải xong trước khi React gắn onLoad
     useEffect(() => {
@@ -95,37 +97,33 @@ export default function MediaViewer({
     const sourceName = image?.sourceNameQngu || image?.sourceNameHnom;
 
     if (!imageId) {
-        return (
-            <div className="alert alert-secondary">
-                Thiếu mã ảnh. Hãy mở trang này từ một dẫn chứng ở trang chi tiết thực thể.
-            </div>
-        );
+        return <div className="alert alert-secondary">{t('media.missingId')}</div>;
     }
 
     return (
         <div className="media-viewer">
             <header className="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
                 <div>
-                    <h1 className="h4 mb-1">Ảnh dẫn chứng</h1>
+                    <h1 className="h4 mb-1">{t('media.heading')}</h1>
                     <p className="small text-secondary mb-0">
-                        {sourceName || 'Nguồn không rõ'}
-                        {image?.page != null ? ` · trang ${image.page}` : ''}
-                        {image?.id != null ? ` · ảnh #${image.id}` : ''}
+                        {sourceName || t('media.unknownSource')}
+                        {image?.page != null ? t('media.pageSuffix', { page: image.page }) : ''}
+                        {image?.id != null ? t('media.imageSuffix', { id: image.id }) : ''}
                     </p>
                 </div>
                 <div className="d-flex flex-wrap align-items-center gap-2">
                     <Link className="btn btn-sm btn-outline-secondary" href="/">
-                        Về trang chủ
+                        {t('media.backHome')}
                     </Link>
                     {activeMark?.entityId != null && (
                         <Link className="btn btn-sm btn-primary" href={`/entity/${activeMark.entityId}`}>
-                            Về thực thể #{activeMark.entityId}
+                            {t('media.backEntity', { id: activeMark.entityId })}
                         </Link>
                     )}
                 </div>
             </header>
 
-            {loading && <p className="text-secondary">Đang tải ảnh…</p>}
+            {loading && <p className="text-secondary">{t('media.loading')}</p>}
             {error && <div className="alert alert-danger py-2">{error}</div>}
 
             {image && (
@@ -138,7 +136,7 @@ export default function MediaViewer({
                                         ref={imageRef}
                                         className="media-viewer__image"
                                         src={image.link}
-                                        alt={sourceName ? `Ảnh ${sourceName}` : 'Ảnh dẫn chứng'}
+                                        alt={sourceName ? t('media.alt', { name: sourceName }) : t('media.altFallback')}
                                         onLoad={event =>
                                             setNatural({
                                                 width: event.currentTarget.naturalWidth,
@@ -159,14 +157,14 @@ export default function MediaViewer({
                                         ))}
                                 </span>
                             ) : (
-                                <p className="text-secondary mb-0 p-3">Ảnh này chưa có tệp.</p>
+                                <p className="text-secondary mb-0 p-3">{t('media.noFile')}</p>
                             )}
                         </div>
 
                         <div className="d-flex flex-wrap align-items-center gap-3 mt-2 small text-secondary">
                             {natural && (
                                 <span>
-                                    Ảnh gốc {natural.width} × {natural.height}px
+                                    {t('media.naturalSize', { width: natural.width, height: natural.height })}
                                 </span>
                             )}
                             {marks.length > 0 && (
@@ -179,13 +177,13 @@ export default function MediaViewer({
                                         onChange={event => setShowAll(event.target.checked)}
                                     />
                                     <label className="form-check-label" htmlFor="media-show-all">
-                                        Hiện tất cả {marks.length} vùng đã đánh dấu
+                                        {t('media.showAll', { count: marks.length })}
                                     </label>
                                 </div>
                             )}
                             {image.link && (
                                 <a href={image.link} target="_blank" rel="noreferrer">
-                                    Mở ảnh trong thẻ mới
+                                    {t('media.openNewTab')}
                                 </a>
                             )}
                         </div>
@@ -193,35 +191,35 @@ export default function MediaViewer({
 
                     <div className="col-12 col-lg-4">
                         <div className="border rounded p-3 h-100">
-                            <h2 className="h6 mb-1">Thông tin tư liệu</h2>
+                            <h2 className="h6 mb-1">{t('media.infoTitle')}</h2>
                             <dl className="small mb-3">
                                 {image.fullNameQngu && (
                                     <>
-                                        <dt className="fw-semibold">Tên tư liệu</dt>
+                                        <dt className="fw-semibold">{t('media.fullName')}</dt>
                                         <dd>{image.fullNameQngu}</dd>
                                     </>
                                 )}
                                 {image.authorQngu && (
                                     <>
-                                        <dt className="fw-semibold">Tác giả</dt>
+                                        <dt className="fw-semibold">{t('media.author')}</dt>
                                         <dd>{image.authorQngu}</dd>
                                     </>
                                 )}
                                 {image.writerQngu && (
                                     <>
-                                        <dt className="fw-semibold">Người chép</dt>
+                                        <dt className="fw-semibold">{t('media.writer')}</dt>
                                         <dd>{image.writerQngu}</dd>
                                     </>
                                 )}
-                                <dt className="fw-semibold">Trang</dt>
+                                <dt className="fw-semibold">{t('media.page')}</dt>
                                 <dd className="mb-0">{image.page ?? '—'}</dd>
                             </dl>
 
-                            <h2 className="h6 mb-1">Vùng được chọn</h2>
+                            <h2 className="h6 mb-1">{t('media.selectedRegion')}</h2>
                             {activeMark ? (
                                 <div className="small">
                                     <p className="mb-1">
-                                        Chữ:{' '}
+                                        {t('media.charLabel')}{' '}
                                         {activeMark.entityId != null ? (
                                             <Link href={`/entity/${activeMark.entityId}`}>
                                                 {activeMark.entityString || `#${activeMark.entityId}`}
@@ -231,10 +229,13 @@ export default function MediaViewer({
                                         )}
                                     </p>
                                     <p className="mb-1 font-monospace">
-                                        x = {activeMark.x ?? '—'}, y = {activeMark.y ?? '—'}
+                                        {t('media.coords', { x: activeMark.x ?? '—', y: activeMark.y ?? '—' })}
                                     </p>
                                     <p className="mb-1 font-monospace">
-                                        rộng = {activeMark.width ?? '—'}, cao = {activeMark.height ?? '—'}
+                                        {t('media.widthHeight', {
+                                            width: activeMark.width ?? '—',
+                                            height: activeMark.height ?? '—',
+                                        })}
                                     </p>
                                     {activeMark.cropLink && (
                                         <span className="media-viewer__crop">
@@ -243,23 +244,21 @@ export default function MediaViewer({
                                     )}
                                 </div>
                             ) : (
-                                <p className="small text-secondary mb-0">
-                                    Chưa chọn vùng nào. Bấm một dòng trong bảng bên dưới để xem toạ độ.
-                                </p>
+                                <p className="small text-secondary mb-0">{t('media.noRegionSelected')}</p>
                             )}
 
                             {marks.length > 0 && (
                                 <>
-                                    <h2 className="h6 mt-3 mb-1">Các vùng trên ảnh</h2>
+                                    <h2 className="h6 mt-3 mb-1">{t('media.regions')}</h2>
                                     <div className="table-responsive" style={{ maxHeight: '20rem', overflowY: 'auto' }}>
                                         <table className="table table-sm align-middle mb-0">
                                             <thead className="table-light">
                                                 <tr>
-                                                    <th scope="col">Chữ</th>
+                                                    <th scope="col">{t('media.colChar')}</th>
                                                     <th scope="col">x</th>
                                                     <th scope="col">y</th>
-                                                    <th scope="col">rộng</th>
-                                                    <th scope="col">cao</th>
+                                                    <th scope="col">{t('media.colWidth')}</th>
+                                                    <th scope="col">{t('media.colHeight')}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
