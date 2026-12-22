@@ -40,11 +40,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                             </Link>
                             <ul className="navbar-nav me-auto">
                                 <li className="nav-item">
-                                    <Link className="nav-link" href="/">
-                                        {t('nav.home')}
-                                    </Link>
-                                </li>
-                                <li className="nav-item">
                                     <Link className="nav-link" href="/search">
                                         {t('nav.search')}
                                     </Link>

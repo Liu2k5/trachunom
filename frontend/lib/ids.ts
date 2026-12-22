@@ -227,6 +227,75 @@ export function combineSizes(operator: string, children: IdsSize[]): IdsSize {
     return { width: widths.reduce((total, value) => total + value, 0), height: Math.max(...heights) };
 }
 
+/** Kích thước viền của cấu tạo bao theo từng mặt được bao (mỗi mặt 0.1 đơn vị). */
+export type WrapBorder = {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+};
+
+/** Độ dày viền cho mỗi mặt được cấu tạo bao che phủ. */
+export const WRAP_BORDER_SIDE = 0.8;
+
+const WRAP_SIDES: Record<
+    string,
+    { top?: boolean; right?: boolean; bottom?: boolean; left?: boolean }
+> = {
+    '⿸': { top: true, left: true },
+    '⿺': { bottom: true, left: true },
+    '⿹': { top: true, right: true },
+    '⿽': { bottom: true, right: true },
+    '⿵': { top: true },
+    '⿶': { bottom: true },
+    '⿷': { left: true },
+    '⿼': { right: true },
+    '⿴': { top: true, right: true, bottom: true, left: true },
+};
+
+/** Kích thước viền bốn phía của một cấu tạo bao. */
+export function wrapBorderFor(operator: string): WrapBorder {
+    const sides = WRAP_SIDES[operator] ?? {};
+    return {
+        top: sides.top ? WRAP_BORDER_SIDE : 0,
+        right: sides.right ? WRAP_BORDER_SIDE : 0,
+        bottom: sides.bottom ? WRAP_BORDER_SIDE : 0,
+        left: sides.left ? WRAP_BORDER_SIDE : 0,
+    };
+}
+
+/**
+ * Kích thước tổng thể của cấu tạo bao.
+ *
+ * Mặc định dùng công thức kích thước thành phần bên trong + viền của các mặt
+ * được bao. Trường hợp thành phần bao đã xác định ô trong bằng cả innerWidth
+ * và innerHeight thì giữ cách tính theo ô trong đó (không cộng thêm viền).
+ */
+export function wrapSizeFor(
+    operator: string,
+    inner: IdsSize,
+    wrapperCharacter?: string | null,
+    wrapperSize?: IdsSize,
+): IdsSize {
+    const metrics = findStructureMetrics(wrapperCharacter);
+    if (metrics?.innerWidth != null && metrics?.innerHeight != null) {
+        const outer = wrapperSize ?? {
+            width: metrics.width ?? 1,
+            height: metrics.height ?? 1,
+        };
+        const inside = innerSizeFor(wrapperCharacter, outer);
+        return {
+            width: Math.max(outer.width, (inner.width || 1) + Math.max(outer.width - inside.width, 0)),
+            height: Math.max(outer.height, (inner.height || 1) + Math.max(outer.height - inside.height, 0)),
+        };
+    }
+    const border = wrapBorderFor(operator);
+    return {
+        width: (inner.width || 1) + border.left + border.right,
+        height: (inner.height || 1) + border.top + border.bottom,
+    };
+}
+
 /** Kích thước ô trong của cấu tạo bao (phần chữ bao chừa ra cho bộ con). */
 export function innerSizeFor(character: string | undefined | null, wrapperSize: IdsSize): IdsSize {
     const metrics = findStructureMetrics(character);
@@ -256,13 +325,12 @@ export function measureIdsTree(
         const wrapper = node.children[0];
         const wrapperSize = children[0] ?? DEFAULT_SIZE;
         const inner = children[1] ?? wrapperSize;
-        const inside = innerSizeFor(wrapper.kind === 'leaf' ? wrapper.character : undefined, wrapperSize);
-        const restWidth = Math.max(wrapperSize.width - inside.width, 0);
-        const restHeight = Math.max(wrapperSize.height - inside.height, 0);
-        return {
-            width: Math.max(wrapperSize.width, (inner.width || 1) + restWidth),
-            height: Math.max(wrapperSize.height, (inner.height || 1) + restHeight),
-        };
+        return wrapSizeFor(
+            node.operator,
+            inner,
+            wrapper.kind === 'leaf' ? wrapper.character : undefined,
+            wrapperSize,
+        );
     }
     return combineSizes(node.operator, children);
 }

@@ -27,7 +27,6 @@ export function setLocaleCookie(locale: Locale) {
 const vi = {
     'site.name': 'Tra Chữ Nôm',
     'site.description': 'Tra cứu chữ Nôm: chữ viết, cách đọc, ý nghĩa và cấu tạo.',
-    'nav.home': 'Trang chủ',
     'nav.search': 'Tra cứu',
     'nav.compose': 'Ghép chữ',
     'nav.admin': 'Quản lý',
@@ -215,7 +214,6 @@ export type TranslateParams = Record<string, string | number>;
 const en: Record<TranslationKey, string> = {
     'site.name': 'Nôm Script Lookup',
     'site.description': 'Look up Nôm characters: glyphs, readings, meanings, and structure.',
-    'nav.home': 'Home',
     'nav.search': 'Search',
     'nav.compose': 'Compose glyph',
     'nav.admin': 'Manage',
@@ -400,7 +398,6 @@ const en: Record<TranslationKey, string> = {
 const zh: Record<TranslationKey, string> = {
     'site.name': '喃字查询',
     'site.description': '查询喃字：字形、读音、释义与结构。',
-    'nav.home': '首页',
     'nav.search': '查询',
     'nav.compose': '拼字',
     'nav.admin': '管理',
@@ -583,7 +580,6 @@ const zh: Record<TranslationKey, string> = {
 const ja: Record<TranslationKey, string> = {
     'site.name': 'チュノム検索',
     'site.description': 'チュノムの字形・読み・意味・構造を検索します。',
-    'nav.home': 'ホーム',
     'nav.search': '検索',
     'nav.compose': '文字合成',
     'nav.admin': '管理',
@@ -766,7 +762,6 @@ const ja: Record<TranslationKey, string> = {
 const ko: Record<TranslationKey, string> = {
     'site.name': '쯔놈 검색',
     'site.description': '쯔놈의 글자, 읽기, 뜻, 구조를 검색합니다.',
-    'nav.home': '홈',
     'nav.search': '검색',
     'nav.compose': '글자 조합',
     'nav.admin': '관리',

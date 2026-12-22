@@ -17,6 +17,7 @@ import {
     leafSize,
     normalizeIdsComponents,
     parseIdsTree,
+    wrapSizeFor,
 } from '@/lib/ids';
 import type { IdsSize } from '@/lib/ids';
 import { adjustShapeTree, collectWrapOperandCharacters, expandWrapOperands } from '@/lib/structureAdjust';
@@ -81,10 +82,6 @@ async function loadCharacterIds(codepoints: number[]): Promise<Map<string, strin
 /**
  * Ô ngoài danh nghĩa của bộ bao trong cấu tạo bao: theo bảng metrics (width /
  * height mặc định 1), KHÔNG theo kích thước suy từ IDS của chính chữ đó.
- *
- * Ví dụ 虍 có IDS ⿸⿱⺊②七 nên kích thước suy từ IDS là 1.5×2, nhưng khi làm bộ
- * bao của ⿸ thì ô ngoài của nó là 1×1; innerWidth / innerHeight (0.8 × 0.45)
- * là tính theo ô 1×1 đó.
  */
 function wrapOuterSize(character: string | undefined, measured: IdsSize): IdsSize {
     if (!character) {
@@ -150,13 +147,10 @@ function measureNode(node: ShapeNodeData): IdsSize {
     const operator = node.operator ?? '';
 
     if (WRAP_OPERATORS.includes(operator)) {
-        const wrapperSize = wrapOuterSize(children[0]?.character, sizes[0]);
+        const wrapperCharacter = children[0]?.character;
+        const wrapperSize = wrapOuterSize(wrapperCharacter, sizes[0]);
         const inner = sizes[1] ?? wrapperSize;
-        const inside = innerSizeFor(children[0]?.character, wrapperSize);
-        return {
-            width: Math.max(wrapperSize.width, (inner.width || 1) + Math.max(wrapperSize.width - inside.width, 0)),
-            height: Math.max(wrapperSize.height, (inner.height || 1) + Math.max(wrapperSize.height - inside.height, 0)),
-        };
+        return wrapSizeFor(operator, inner, wrapperCharacter, wrapperSize);
     }
     return combineSizes(operator, sizes);
 }
@@ -177,8 +171,8 @@ function placeChildren(node: ShapeNodeData, box: IdsSize): Placement[] {
     const operator = node.operator ?? '';
 
     if (WRAP_OPERATORS.includes(operator) && children.length > 0) {
-        // Tỉ lệ ô trong tính theo kích thước danh nghĩa của bộ bao (metrics),
-        // không theo kích thước suy từ IDS của nó
+        // Ô trong theo kích thước danh nghĩa của bộ bao (metrics nếu có,
+        // không thì chia đôi ô); chỉ phần kích thước tổng thể dùng công thức viền.
         const wrapperSize = wrapOuterSize(children[0].character, sizes[0]);
         const inside = innerSizeFor(children[0].character, wrapperSize);
         const innerWidthRatio = wrapperSize.width > 0 ? inside.width / wrapperSize.width : 0.5;
