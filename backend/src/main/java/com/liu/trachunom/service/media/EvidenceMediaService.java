@@ -66,7 +66,7 @@ public class EvidenceMediaService {
         }
         String key = originKey(image, source.getId(), page);
         String previous = MediaStorageService.keyOf(StorageBucket.ORIGIN, image.getLink());
-        image.setLink(storage.upload(StorageBucket.ORIGIN, key, data, contentTypeOf(file)));
+        image.setLink(storage.upload(StorageBucket.ORIGIN, key, data, "image/png"));
         Image saved = imageService.save(image);
         // Ảnh gốc đổi thì các vùng đánh dấu phải được cắt lại
         recropImage(saved);
@@ -84,7 +84,7 @@ public class EvidenceMediaService {
         }
         Long sourceId = image.getSource() == null ? null : image.getSource().getId();
         String key = originKey(image, sourceId, image.getPage());
-        image.setLink(storage.upload(StorageBucket.ORIGIN, key, read(file), contentTypeOf(file)));
+        image.setLink(storage.upload(StorageBucket.ORIGIN, key, read(file), "image/png"));
         Image saved = imageService.save(image);
         recropImage(saved);
         return saved;
@@ -140,7 +140,7 @@ public class EvidenceMediaService {
         if (existing != null) {
             return existing;
         }
-        return "pages/" + (sourceId == null ? "unknown" : sourceId) + "-" + (page == null ? "0" : page);
+        return "pages/" + (sourceId == null ? "unknown" : sourceId) + "-" + (page == null ? "0" : page) + ".png";
     }
 
     private static byte[] read(MultipartFile file) {

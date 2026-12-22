@@ -34,17 +34,20 @@ public class MediaStorageService {
     public static final String MEDIA_PATH_PREFIX = "/api/media/files/";
 
     private final S3Client s3Client;
+    private final GrayscalePngImageService imageNormalizer;
 
-    /** Tải một đối tượng lên kho, trả về đường dẫn dùng được trong {@code <img src>}. */
+    /**
+     * Tải một đối tượng lên kho, trả về đường dẫn dùng được trong {@code <img src>}.
+     * Mọi ảnh đều được chuẩn hoá thành PNG thang màu xám trước khi lưu.
+     */
     public String upload(StorageBucket bucket, String key, byte[] data, String contentType) {
+        byte[] normalized = imageNormalizer.normalize(data);
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(bucket.getBucketName())
                 .key(key)
-                .contentType(contentType == null || contentType.isBlank()
-                        ? "application/octet-stream"
-                        : contentType)
+                .contentType("image/png")
                 .build();
-        s3Client.putObject(request, RequestBody.fromBytes(data));
+        s3Client.putObject(request, RequestBody.fromBytes(normalized));
         return urlFor(bucket, key);
     }
 

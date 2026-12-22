@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -27,6 +26,7 @@ public class ImageCropService {
     private static final String CROP_PREFIX = "marks/";
 
     private final MediaStorageService storage;
+    private final GrayscalePngImageService imageNormalizer;
 
     /** Khóa của ảnh cắt ứng với một vùng đánh dấu (mỗi vùng một ảnh riêng). */
     public static String cropKey(Mark mark) {
@@ -67,10 +67,9 @@ public class ImageCropService {
             }
 
             BufferedImage crop = source.getSubimage(x, y, width, height);
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            ImageIO.write(crop, "png", output);
+            byte[] png = imageNormalizer.encodeGrayscalePng(crop);
             String key = cropKey(mark);
-            String link = storage.upload(StorageBucket.CROPPED, key, output.toByteArray(), "image/png");
+            String link = storage.upload(StorageBucket.CROPPED, key, png, "image/png");
             // Dọn ảnh cắt cũ nếu tên tệp đã đổi (ví dụ dữ liệu từ trước khi đổi cách đặt khóa)
             String previous = MediaStorageService.keyOf(StorageBucket.CROPPED, mark.getCropLink());
             if (previous != null && !previous.equals(key)) {
