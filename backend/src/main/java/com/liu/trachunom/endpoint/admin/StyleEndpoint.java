@@ -1,7 +1,7 @@
 package com.liu.trachunom.endpoint.admin;
 
 import com.liu.trachunom.dto.StyleDto;
-import com.liu.trachunom.entity.evidence.Style;
+import com.liu.trachunom.entity.evidence.SourceStyle;
 import com.liu.trachunom.mapper.EntityMapper;
 import com.liu.trachunom.service.evidence.StyleService;
 import jakarta.annotation.security.RolesAllowed;
@@ -15,8 +15,8 @@ public class StyleEndpoint {
     private final EntityMapper entityMapper;
     private final StyleService styleService;
 
-    public Style save(StyleDto styleDto) {
-        Style style = entityMapper.toStyle(styleDto);
+    public SourceStyle save(StyleDto styleDto) {
+        SourceStyle style = entityMapper.toStyle(styleDto);
         styleService.save(style);
         return style;
     }

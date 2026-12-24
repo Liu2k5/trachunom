@@ -1,27 +1,21 @@
 package com.liu.trachunom.entity.evidence;
 
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+/** Kiểu chữ của một hình chữ (glyph). Thứ tự khai báo cũng là thứ tự hiển thị. */
+public enum Style {
+    GIAP_COT("Giáp cốt"),
+    TRIEN("Triện"),
+    LE("Lệ"),
+    KHAI("Khải"),
+    HANH("Hành"),
+    THAO("Thảo");
 
-@jakarta.persistence.Entity
-@Table(name = "style")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class Style {
-    
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private final String label;
 
-    private String description;
+    Style(String label) {
+        this.label = label;
+    }
+
+    public String getLabel() {
+        return label;
+    }
 }

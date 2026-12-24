@@ -38,7 +38,7 @@ public class Source {
 
     @ManyToOne
     @JoinColumn(name = "style_id")
-    private Style style;
+    private SourceStyle style;
 
     @Column(name = "start_year")
     private Integer startYear;

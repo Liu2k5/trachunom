@@ -37,6 +37,8 @@ import com.liu.trachunom.service.pronunciation.QuocNguService;
 import com.liu.trachunom.service.structure.StructureClassificationService;
 import com.liu.trachunom.service.structure.StructureService;
 import com.liu.trachunom.service.structure.StructureTypeService;
+import com.liu.trachunom.utils.SafeUtils;
+
 // Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
 // Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
 import lombok.RequiredArgsConstructor;
@@ -72,6 +74,7 @@ public class EntityMapper {
     private final EvolutionDescriptionService evolutionDescriptionService;
     private final StructureTypeService structureTypeService;
     private final ImageService imageService;
+    private final SafeUtils safeUtils;
 
     public LanguageDto toLanguageDto(Language entity) {
         if (entity == null) {
@@ -109,7 +112,7 @@ public class EntityMapper {
 
         return MeaningDto.builder()
                 .id(meaning.getId())
-                .originId(meaning.getOrigin() != null ? meaning.getOrigin().getId() : null)
+                .originId(safeUtils.safe(() -> meaning.getOrigin().getId(), null))
                 .origin(originDto)
                 .explanations(explanationDtos)
                 .explanationsString(meaning.getExplanationsString())
@@ -123,7 +126,7 @@ public class EntityMapper {
         return CharacterDto.builder()
                 .unicode(entity.getUnicode())
                 .characterString(Character.toString(entity.getUnicode()))
-                .radical(entity.getRadical() != null ? toRadicalDto(entity.getRadical()) : null)
+                .radical(safeUtils.safe(() -> toRadicalDto(entity.getRadical()), null))
                 .additionalStrokeNumber(entity.getAdditionalStrokeNumber())
                 .totalStrokeNumber(entity.getTotalStrokeNumber())
                 .ids(entity.getIds())
@@ -163,7 +166,7 @@ public class EntityMapper {
 
         return PronunciationDto.builder()
                 .id(entity.getId())
-                .quocNguId(entity.getQuocNgu() != null ? entity.getQuocNgu().getId() : null)
+                .quocNguId( safeUtils.safe(() -> entity.getQuocNgu().getId(), null) )
                 .pronunciationString(pronunciationString)
                 .characterWithPronunciationsString(pronunciationString + " " + stringBuilder1.toString().trim())
                 .build();
@@ -185,16 +188,13 @@ public class EntityMapper {
         }
         return StructureComponentDto.builder()
 
-                .structureId(structureComponent.getStructure() != null ? structureComponent.getStructure().getId() : null)
-                .structureCharacterString(structureComponent.getStructure() != null ?
-                        structureComponent.getStructure().getCharacterString() : null)
-                .structureComponentId(structureComponent.getStructureComponent() != null ? structureComponent.getStructureComponent().getId() : null)
-                .structureComponentCharacterString(structureComponent.getStructureComponent() != null ?
-                        structureService.getCharacterStringById(structureComponent.getStructureComponent().getId()) : null)
-                .classificationId(structureComponent.getStructureClassification() != null ? structureComponent.getStructureClassification().getId() : null)
-                .classificationDescription(structureComponent.getStructureClassification() != null ?
-                        structureComponent.getStructureClassification().getDescription() : null)
-                .position(structureComponent.getId() != null ? structureComponent.getId().getPosition() : 0)
+                .structureId(safeUtils.safe(() -> structureComponent.getStructure().getId(), null))
+                .structureCharacterString(safeUtils.safe(() -> structureComponent.getStructure().getCharacterString(), null))
+                .structureComponentId(safeUtils.safe(() -> structureComponent.getStructureComponent().getId(), null))
+                .structureComponentCharacterString(safeUtils.safe(() -> structureService.getCharacterStringById(structureComponent.getStructureComponent().getId()), null))
+                .classificationId(safeUtils.safe(() -> structureComponent.getStructureClassification().getId(), null))
+                .classificationDescription(safeUtils.safe(() -> structureComponent.getStructureClassification().getDescription(), null))
+                .position(safeUtils.safe(() -> structureComponent.getId().getPosition(), 0))
                 .build();
     }
 
@@ -229,7 +229,7 @@ public class EntityMapper {
         return StructureDto.builder()
                 .id(structure.getId())
                 .character(toCharacterDto(structure.getCharacter()))
-                .structureTypeId(structure.getStructureType() == null ? null : structure.getStructureType().getId())
+                .structureTypeId(safeUtils.safe(() -> structure.getStructureType().getId()))
                 .characterString(characterString)
                 .characterWithPronunciationsString(structure.getId() + " " + characterString + " " + stringBuilder.toString().trim())
                 .build();
@@ -260,20 +260,20 @@ public class EntityMapper {
 
         return EntityDto.builder()
                 .id(entity.getId())
-                .structureId(structure == null ? null : structure.getId())
-                .pronunciationId(pronunciation == null ? null : pronunciation.getId())
-                .meaningId(meaning == null ? null : meaning.getId())
-                .languageId(language == null ? null : language.getId())
+                .structureId(safeUtils.safe(() -> structure.getId()))
+                .pronunciationId(safeUtils.safe(() -> pronunciation.getId()))
+                .meaningId(safeUtils.safe(() -> meaning.getId()))
+                .languageId(safeUtils.safe(() -> language.getId()))
                 .description(entity.getDescription())
                 .compound(entity.isCompound())
                 .attested(entity.isAttested())
                 .standardised(entity.isStandardised())
-                .hnomString(entity.getId() == null ? "lazy load?" : entityService.getHnomStringById(entity.getId()))
-                .qnguString(entity.getId() == null ? "lazy load?" : entityService.getQnguStringById(entity.getId()))
+                .hnomString(safeUtils.safe(() -> entityService.getHnomStringById(entity.getId()), "lazy load?") )
+                .qnguString(safeUtils.safe(() -> entityService.getQnguStringById(entity.getId()), "lazy load?") )
                 .explanationsString(explanationsString)
-                .structureString(structure != null ? structureService.getCharacterStringById(structure.getId()) : null)
-                .pronunciationString(pronunciation != null ? entityService.getQnguStringById(pronunciation.getId()) : null)
-                .languageString(language != null ? language.getAbbreviation() : null)
+                .structureString(safeUtils.safe(() ->  structureService.getCharacterStringById(structure.getId())))
+                .pronunciationString(safeUtils.safe(() -> entityService.getQnguStringById(pronunciation.getId())))
+                .languageString(safeUtils.safe(() -> language.getAbbreviation()))
                 .build();
     }
 
@@ -311,8 +311,8 @@ public class EntityMapper {
         return EntityEvolutionDto.builder()
                 .fromEntityId(evolution.getFromEntity().getId())
                 .toEntityId(evolution.getToEntity().getId())
-                .description(evolutionDescription != null ? evolutionDescription.getDescription() : null)
-                .descriptionId(evolutionDescription != null ? evolutionDescription.getId() : null)
+                .description(safeUtils.safe(() -> evolutionDescription.getDescription()))
+                .descriptionId(safeUtils.safe(() -> evolutionDescription.getId()))
                 .fromEntity(toEntityDto(evolution.getFromEntity()))
                 .build();
     }
@@ -331,15 +331,15 @@ public class EntityMapper {
                         .sorted(Comparator.comparing(o -> o.getExampleWordId().getPosition()))
                         .map(this::toExampleWordDto)
                         .collect(Collectors.toList()))
-                .sourceId(example.getSource() != null ? example.getSource().getId() : null)
-                .sourceNameQngu(example.getSource() != null ? example.getSource().getNameQngu() : null)
-                .sourceNameHnom(example.getSource() != null ? example.getSource().getNameHnom() : null)
-                .sourceDescription(example.getSource() != null ? example.getSource().getDescription() : null)
-                .sourceAuthorQngu(example.getSource() != null ? example.getSource().getAuthorQngu() : null)
-                .sourceAuthorHnom(example.getSource() != null ? example.getSource().getAuthorHnom() : null)
-                .sourceWriterQngu(example.getSource() != null ? example.getSource().getWriterQngu() : null)
-                .sourceWriterHnom(example.getSource() != null ? example.getSource().getWriterHnom() : null)
-                .sourceStyleDescription(example.getSource() != null && example.getSource().getStyle() != null ? example.getSource().getStyle().getDescription() : null)
+                .sourceId(safeUtils.safe(() -> example.getSource().getId()))
+                .sourceNameQngu(safeUtils.safe(() -> example.getSource().getNameQngu()))
+                .sourceNameHnom(safeUtils.safe(() -> example.getSource().getNameHnom()))
+                .sourceDescription(safeUtils.safe(() -> example.getSource().getDescription()))
+                .sourceAuthorQngu(safeUtils.safe(() -> example.getSource().getAuthorQngu()))
+                .sourceAuthorHnom(safeUtils.safe(() -> example.getSource().getAuthorHnom()))
+                .sourceWriterQngu(safeUtils.safe(() -> example.getSource().getWriterQngu()))
+                .sourceWriterHnom(safeUtils.safe(() -> example.getSource().getWriterHnom()))
+                .sourceStyleDescription(safeUtils.safe(() -> example.getSource().getStyle().getDescription()))
                 .page(example.getPage())
                 .build();
     }
@@ -404,8 +404,8 @@ public class EntityMapper {
                 .authorHnom(source.getAuthorHnom())
                 .writerQngu(source.getWriterQngu())
                 .writerHnom(source.getWriterHnom())
-                .styleId(source.getStyle() != null ? source.getStyle().getId() : null)
-                .styleDescription(source.getStyle() != null ? source.getStyle().getDescription() : null)
+                .styleId(safeUtils.safe(() -> source.getStyle().getId()))
+                .styleDescription(safeUtils.safe(() -> source.getStyle().getDescription()))
                 .startYear(source.getStartYear())
                 .endYear(source.getEndYear())
                 .build();
@@ -426,7 +426,7 @@ public class EntityMapper {
                 .authorHnom(sourceDto.getAuthorHnom())
                 .writerQngu(sourceDto.getWriterQngu())
                 .writerHnom(sourceDto.getWriterHnom())
-                .style(sourceDto.getStyleId() != null ? styleService.findById(sourceDto.getStyleId()) : null)
+                .style(safeUtils.safe(() -> styleService.findById(sourceDto.getStyleId())))
                 .startYear(sourceDto.getStartYear())
                 .endYear(sourceDto.getEndYear())
                 .build();
@@ -442,7 +442,7 @@ public class EntityMapper {
                 .build();
     }
 
-    public StyleDto toStyleDto(Style style) {
+    public StyleDto toStyleDto(SourceStyle style) {
         if (style == null) {
             return null;
         }
@@ -452,11 +452,11 @@ public class EntityMapper {
                 .build();
     }
 
-    public Style toStyle(StyleDto styleDto) {
+    public SourceStyle toStyle(StyleDto styleDto) {
         if (styleDto == null) {
             return null;
         }
-        return Style.builder()
+        return SourceStyle.builder()
                 .id(styleDto.getId())
                 .description(styleDto.getDescription())
                 .build();
@@ -540,12 +540,9 @@ public class EntityMapper {
 
         return StructureComponent.builder()
                 .id(id)
-                .structure(structureComponentDto.getStructureId() != null ?
-                    structureService.findById(structureComponentDto.getStructureId()) : null)
-                .structureComponent(structureComponentDto.getStructureComponentId() != null ?
-                    structureService.findById(structureComponentDto.getStructureComponentId()) : null)
-                .structureClassification(structureComponentDto.getClassificationId() != null ?
-                    structureClassificationService.findById(structureComponentDto.getClassificationId()) : null)
+                .structure(safeUtils.safe(() -> structureService.findById(structureComponentDto.getStructureId())))
+                .structureComponent(safeUtils.safe(() -> structureService.findById(structureComponentDto.getStructureComponentId())))
+                .structureClassification(safeUtils.safe(() -> structureClassificationService.findById(structureComponentDto.getClassificationId())))
                 .build();
     }
 
@@ -707,8 +704,8 @@ public class EntityMapper {
             return null;
         }
         return MeaningExplanationDto.builder()
-                .meaningId(meaningExplanation.getId() == null ? null : meaningExplanation.getId().getMeaningId())
-                .explanationId(meaningExplanation.getId() == null ? null : meaningExplanation.getId().getExplanationId())
+                .meaningId(safeUtils.safe(() -> meaningExplanation.getId().getMeaningId()))
+                .explanationId(safeUtils.safe(() -> meaningExplanation.getId().getExplanationId()))
                 .build();
     }
 
@@ -739,10 +736,10 @@ public class EntityMapper {
 
         return EntityX.builder()
                 .id(entityDto.getId())
-                .structure(entityDto.getStructureId() != null ? structureService.findById(entityDto.getStructureId()) : null)
-                .pronunciation(entityDto.getPronunciationId() != null ? pronunciationService.findById(entityDto.getPronunciationId()) : null)
-                .meaning(entityDto.getMeaningId() != null ? meaningService.findById(entityDto.getMeaningId()) : null)
-                .language(entityDto.getLanguageId() != null ? languageService.findById(entityDto.getLanguageId()) : null)
+                .structure(safeUtils.safe(() -> structureService.findById(entityDto.getStructureId())))
+                .pronunciation(safeUtils.safe(() -> pronunciationService.findById(entityDto.getPronunciationId())))
+                .meaning(safeUtils.safe(() -> meaningService.findById(entityDto.getMeaningId())))
+                .language(safeUtils.safe(() -> languageService.findById(entityDto.getLanguageId())))
                 .description(entityDto.getDescription())
                 .compound(entityDto.isCompound())
                 .attested(entityDto.isAttested())
@@ -768,7 +765,7 @@ public class EntityMapper {
         EntityCompositionId id = EntityCompositionId.builder()
                 .parentEntityId(dto.getParentEntityId())
                 .childEntityId(dto.getChildEntityId())
-                .position(dto.getPosition() != null ? dto.getPosition().longValue() : 0L)
+                .position(safeUtils.safe(() -> dto.getPosition().longValue(), 0L))
                 .build();
 
         return EntityComposition.builder()
@@ -832,7 +829,7 @@ public class EntityMapper {
                 .exampleWordId(ExampleWordId.builder()
                         .exampleId(exampleWordDto.getExampleId())
                         .entityId(exampleWordDto.getEntityId())
-                        .position(exampleWordDto.getPosition() != null ? exampleWordDto.getPosition().longValue() : 0L)
+                        .position(safeUtils.safe(() -> exampleWordDto.getPosition().longValue(), 0L))
                         .build())
                 .example(example)
                 .entity(entity)
@@ -846,7 +843,7 @@ public class EntityMapper {
         }
         return Example.builder()
                 .id(exampleDto.getId())
-                .source(exampleDto.getSourceId() != null ? sourceService.findById(exampleDto.getSourceId()) : null)
+                .source(safeUtils.safe(() -> sourceService.findById(exampleDto.getSourceId())))
                 .page(exampleDto.getPage())
                 .build();
     }
@@ -912,15 +909,15 @@ public class EntityMapper {
         return ImageDto
                 .builder()
                 .id(image.getId())
-                .sourceId(image.getSource() != null ? image.getSource().getId() : null)
+                .sourceId(safeUtils.safe(() -> image.getSource().getId()))
                 .page(image.getPage())
                 .link(image.getLink())
-                .sourceNameQngu(image.getSource() != null ? image.getSource().getNameQngu() : null)
-                .sourceNameHnom(image.getSource() != null ? image.getSource().getNameHnom() : null)
-                .authorHnom(image.getSource() != null ? image.getSource().getAuthorHnom() : null)
-                .authorQngu(image.getSource() != null ? image.getSource().getAuthorQngu() : null)
-                .writerHnom(image.getSource() != null ? image.getSource().getWriterHnom() : null)
-                .writerQngu(image.getSource() != null ? image.getSource().getWriterQngu() : null)
+                .sourceNameQngu(safeUtils.safe(() -> image.getSource().getNameQngu()))
+                .sourceNameHnom(safeUtils.safe(() -> image.getSource().getNameHnom()))
+                .authorHnom(safeUtils.safe(() -> image.getSource().getAuthorHnom()))
+                .authorQngu(safeUtils.safe(() -> image.getSource().getAuthorQngu()))
+                .writerHnom(safeUtils.safe(() -> image.getSource().getWriterHnom()))
+                .writerQngu(safeUtils.safe(() -> image.getSource().getWriterQngu()))
                 .build();
     }
 
@@ -928,7 +925,7 @@ public class EntityMapper {
         if (imageDto == null) {
             return null;
         }
-        Source source = imageDto.getSourceId() != null ? sourceService.findById(imageDto.getSourceId()) : null;
+        Source source = safeUtils.safe(() -> sourceService.findById(imageDto.getSourceId()));
         return Image
                 .builder()
                 .id(imageDto.getId())
@@ -945,18 +942,17 @@ public class EntityMapper {
         return MarkDto
                 .builder()
                 .id(mark.getId())
-                .imageId(mark.getImage() != null ? mark.getImage().getId() : null)
-                .entityId(mark.getEntity() != null ? mark.getEntity().getId() : null)
+                .imageId(safeUtils.safe(() -> mark.getImage().getId()))
+                .entityId(safeUtils.safe(() -> mark.getEntity().getId()))
                 .x(mark.getX())
                 .y(mark.getY())
                 .width(mark.getWidth())
                 .height(mark.getHeight())
                 .cropLink(mark.getCropLink())
-                .image(mark.getImage() != null ? toImageDto(mark.getImage()) : null)
-                .entityString(mark.getEntity() != null ?
-                        entityService.getQnguStringById(mark.getEntity().getId()) + " " +
-                                entityService.getQnguStringById(mark.getEntity().getId()) :
-                        null)
+                .image(safeUtils.safe(() -> toImageDto(mark.getImage())))
+                .entityString(safeUtils.safe(() -> 
+                    entityService.getQnguStringById(mark.getEntity().getId()) + " " +
+                    entityService.getQnguStringById(mark.getEntity().getId())))
                 .build();
     }
 
@@ -964,8 +960,8 @@ public class EntityMapper {
         if (markDto == null) {
             return null;
         }
-        Image image = markDto.getImageId() != null ? imageService.findById(markDto.getImageId()) : null;
-        EntityX entity = markDto.getEntityId() != null ? entityService.findById(markDto.getEntityId()) : null;
+        Image image = safeUtils.safe(() -> imageService.findById(markDto.getImageId()));
+        EntityX entity = safeUtils.safe(() -> entityService.findById(markDto.getEntityId()));
         return Mark.builder()
                 .id(markDto.getId())
                 .image(image)

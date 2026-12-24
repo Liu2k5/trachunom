@@ -1,6 +1,6 @@
 package com.liu.trachunom.service.evidence;
 
-import com.liu.trachunom.entity.evidence.Style;
+import com.liu.trachunom.entity.evidence.SourceStyle;
 import com.liu.trachunom.repository.StyleRepository;
 // Hilla (đã tắt): import com.vaadin.flow.server.auth.AnonymousAllowed;
 // Hilla (đã tắt): import com.vaadin.hilla.BrowserCallable;
@@ -19,16 +19,16 @@ import java.util.List;
 public class StyleService {
     private final StyleRepository styleRepository;
 
-    public Style findById(Long id) {
+    public SourceStyle findById(Long id) {
         return styleRepository.findById(id).orElse(null);
     }
 
-    public List<Style> findAll() {
+    public List<SourceStyle> findAll() {
         return styleRepository.findAll();
     }
 
     @Transactional
-    public Style save(Style style) {
+    public SourceStyle save(SourceStyle style) {
         return styleRepository.save(style);
     }
 
