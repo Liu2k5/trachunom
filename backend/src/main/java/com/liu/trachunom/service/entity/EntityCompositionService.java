@@ -4,7 +4,6 @@ import com.liu.trachunom.entity.entity.EntityComposition;
 import com.liu.trachunom.entity.entity.EntityCompositionId;
 import com.liu.trachunom.repository.EntityCompositionRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

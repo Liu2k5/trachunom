@@ -22,8 +22,6 @@ import java.util.List;
 // Hilla (đã tắt): public class CharacterService extends ListRepositoryService<CharacterX, Integer, CharacterRepository> {
 public class CharacterService {
     private final CharacterRepository characterRepository;
-    private final RadicalService radicalService;
-    private final EntityRepository entityRepository;
 
     public CharacterX findByUnicode(Integer unicode) {
         return characterRepository.findByUnicode(unicode).orElse(null);
