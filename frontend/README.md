@@ -1,4 +1,4 @@
-# Tra Chữ Nôm — frontend (Next.js + Bootstrap)
+# Tra Chữ — frontend (Next.js + Bootstrap)
 
 Ứng dụng tra cứu chữ Nôm, chỉ đọc. Toàn bộ giao diện quản trị và API cập nhật dữ liệu nằm ở bản
 Vaadin trong `backend/` và **không** được triển khai ở đây.

@@ -25,7 +25,7 @@ export function setLocaleCookie(locale: Locale) {
 }
 
 const vi = {
-    'site.name': 'Tra Chữ Nôm',
+    'site.name': 'Tra Chữ',
     'site.description': 'Tra cứu chữ Nôm: chữ viết, cách đọc, ý nghĩa và cấu tạo.',
     'nav.search': 'Tra cứu',
     'nav.compose': 'Ghép chữ',
@@ -44,8 +44,8 @@ const vi = {
     'appearance.normal': 'Tiêu chuẩn',
     'appearance.large': 'Lớn',
     'appearance.wide': 'Rộng',
-    'home.metaTitle': 'Tra Chữ Nôm — Trang chủ',
-    'home.title': 'Tra Chữ Nôm',
+    'home.metaTitle': 'Tra Chữ — Trang chủ',
+    'home.title': 'Tra Chữ',
     'home.leadStrong': 'Chữ Nôm',
     'home.leadRest':
         ' là hệ thống chữ viết truyền thống của người Việt, dùng các bộ phận của chữ Hán (hoặc chữ Hán mượn nguyên) để ghi lại tiếng Việt, tồn tại từ khoảng thế kỷ XIII đến đầu thế kỷ XX. Trang này cho phép tra cứu chữ Nôm theo quốc ngữ, theo chữ viết hoặc theo âm đọc, kèm theo ý nghĩa, cách đọc và cấu tạo của chữ.',
@@ -58,7 +58,7 @@ const vi = {
     'home.sourcesTitle': 'Nguồn dữ liệu',
     'home.sourcesText':
         'Dữ liệu được đóng góp bởi Hội Bảo tồn Di sản Nôm, cùng các tài liệu công khai của Thư viện Quốc gia và các từ điển tiếng Việt.',
-    'search.metaTitle': 'Kết quả tra cứu — Tra Chữ Nôm',
+    'search.metaTitle': 'Kết quả tra cứu — Tra Chữ',
     'search.heading': 'Tra cứu',
     'search.connectionError': 'Không kết nối được tới máy chủ dữ liệu. Vui lòng thử lại sau.',
     'search.enterQuery': 'Nhập từ cần tra ở ô phía trên.',
@@ -158,7 +158,7 @@ const vi = {
     'evidence.unknownSource': 'Nguồn không rõ',
     'evidence.viewOriginal': 'Xem ảnh gốc',
     'evo.fallback': 'Biến đổi',
-    'media.metaTitle': 'Ảnh dẫn chứng · Tra Chữ Nôm',
+    'media.metaTitle': 'Ảnh dẫn chứng · Tra Chữ',
     'media.missingId': 'Thiếu mã ảnh. Hãy mở trang này từ một dẫn chứng ở trang chi tiết thực thể.',
     'media.loadError': 'Không tải được ảnh',
     'media.heading': 'Ảnh dẫn chứng',

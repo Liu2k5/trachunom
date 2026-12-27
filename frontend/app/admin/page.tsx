@@ -4,7 +4,7 @@ import { getApiConfig } from '@/lib/api';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-    title: 'Quản lý từ điển — Tra Chữ Nôm',
+    title: 'Quản lý từ điển — Tra Chữ',
 };
 
 export default async function AdminPage() {

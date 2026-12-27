@@ -23,7 +23,7 @@ export default async function HomePage() {
                     <div className="project-home-logo">
                         <Image
                             src="/logos/tra.svg"
-                            alt="Biểu trưng Tra chữ Nôm"
+                            alt="Biểu trưng Tra chữ"
                             width={150}
                             height={210}
                             priority
