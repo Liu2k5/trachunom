@@ -44,3 +44,11 @@ build/
 frontend/.next/
 frontend/out/
 frontend/.env.local
+
+# OpenNext
+frontend/.open-next
+
+# wrangler files
+frontend/.wrangler
+frontend/.dev.vars*
+frontend/!.dev.vars.example
