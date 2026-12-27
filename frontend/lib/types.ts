@@ -181,6 +181,7 @@ export type ExampleDto = {
     exampleWords?: ExampleWordDto[];
     sourceNameQngu?: string;
     sourceNameHnom?: string;
+    sourceDescription?: string;
     page?: number;
 };
 

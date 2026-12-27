@@ -24,6 +24,10 @@ Nếu backend chạy ở địa chỉ khác, tạo `frontend/.env.local`:
 BACKEND_URL=http://localhost:8080
 ```
 
+Tab **Quản lý** được ẩn mặc định và luôn ẩn ở môi trường production. Để hiện tab
+khi phát triển nội bộ, đặt `SHOW_ADMIN_TAB=true` trong `frontend/.env.local` rồi
+khởi động lại frontend. Tệp này được Git bỏ qua.
+
 ## Trang
 
 | Đường dẫn | Nội dung |

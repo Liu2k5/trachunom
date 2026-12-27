@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import AppToolbar from '@/components/AppToolbar';
@@ -28,6 +29,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     const contentWidth = isContentWidth(cookieContentWidth) ? cookieContentWidth : 'normal';
     const locale = await getLocale();
     const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+    const showAdminTab =
+        process.env.NODE_ENV === 'development' && process.env.SHOW_ADMIN_TAB === 'true';
 
     return (
         <html lang={locale} data-bs-theme={theme} data-font-size={fontSize} data-width={contentWidth}>
@@ -36,6 +39,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <nav className="navbar navbar-expand bg-body border-bottom sticky-top shadow-sm">
                         <div className="container">
                             <Link className="navbar-brand fw-semibold" href="/">
+                                <Image
+                                    className="project-logo me-2"
+                                    src="/logos/tra.svg"
+                                    alt=""
+                                    aria-hidden
+                                    width={32}
+                                    height={32}
+                                    priority
+                                />
                                 {t('site.name')}
                             </Link>
                             <ul className="navbar-nav me-auto">
@@ -49,11 +61,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                                         {t('nav.compose')}
                                     </Link>
                                 </li>
-                                <li className="nav-item">
-                                    <Link className="nav-link" href="/admin">
-                                        {t('nav.admin')}
-                                    </Link>
-                                </li>
+                                {showAdminTab && (
+                                    <li className="nav-item">
+                                        <Link className="nav-link" href="/admin">
+                                            {t('nav.admin')}
+                                        </Link>
+                                    </li>
+                                )}
                             </ul>
                             <AppToolbar
                                 theme={theme}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import FavoriteList from '@/components/FavoriteList';
 import SearchForm from '@/components/SearchForm';
 import { getLocale } from '@/lib/i18n-server';
@@ -18,16 +19,29 @@ export default async function HomePage() {
     return (
         <div className="row">
             <div className="col-lg-9">
-                <h1>{t('home.title')}</h1>
+                <section className="project-home-hero" aria-labelledby="home-title">
+                    <div className="project-home-logo">
+                        <Image
+                            src="/logos/tra.svg"
+                            alt="Biểu trưng Tra chữ Nôm"
+                            width={150}
+                            height={210}
+                            priority
+                        />
+                    </div>
+                    <div className="project-home-copy">
+                        <h1 id="home-title">{t('home.title')}</h1>
 
-                <p className="wiki-lead">
-                    <strong>{t('home.leadStrong')}</strong>
-                    {t('home.leadRest')}
-                </p>
+                        <p className="wiki-lead">
+                            <strong>{t('home.leadStrong')}</strong>
+                            {t('home.leadRest')}
+                        </p>
 
-                <div className="my-4">
-                    <SearchForm />
-                </div>
+                        <div className="my-4">
+                            <SearchForm />
+                        </div>
+                    </div>
+                </section>
 
                 <h2>{t('home.entriesTitle')}</h2>
                 <p>{t('home.entriesIntro')}</p>

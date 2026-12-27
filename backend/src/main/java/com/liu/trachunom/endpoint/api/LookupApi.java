@@ -6,6 +6,7 @@ import com.liu.trachunom.dto.CompositionMatchDto;
 import com.liu.trachunom.dto.EntityDetailDto;
 import com.liu.trachunom.dto.EntityDto;
 import com.liu.trachunom.dto.EntityLookupDto;
+import com.liu.trachunom.dto.ExampleDto;
 import com.liu.trachunom.dto.ImageEvidenceDto;
 import com.liu.trachunom.dto.PronunciationEvolutionNodeDto;
 import com.liu.trachunom.dto.StructureNodeDto;
@@ -27,6 +28,7 @@ import com.liu.trachunom.service.character.CharacterService;
 import com.liu.trachunom.service.entity.EntityService;
 import com.liu.trachunom.service.evidence.SourceService;
 import com.liu.trachunom.service.evidence.MarkService;
+import com.liu.trachunom.service.example.ExampleService;
 import com.liu.trachunom.service.pronunciation.PronunciationEvolutionService;
 import com.liu.trachunom.service.pronunciation.PronunciationService;
 import com.liu.trachunom.service.pronunciation.QuocNguService;
@@ -85,6 +87,7 @@ public class LookupApi {
     private final MarkService markService;
     private final StructureService structureService;
     private final StructureComponentService structureComponentService;
+    private final ExampleService exampleService;
 
     /** Đọc cấu hình: API cập nhật từ điển có đang mở hay không. */
     @Value("${app.api.update.enabled:false}")
@@ -94,6 +97,16 @@ public class LookupApi {
     @GetMapping("/config")
     public ApiConfigDto config() {
         return new ApiConfigDto(updateEnabled);
+    }
+
+    /** Lấy ngẫu nhiên một câu ví dụ đã có các chữ cấu thành. */
+    @GetMapping("/examples/random")
+    public ExampleDto randomExample() {
+        return exampleService.findRandomWithWords()
+                .map(entityMapper::toExampleDto)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Không tìm thấy câu ví dụ chữ Nôm"));
     }
 
     /** Tra cứu theo quốc ngữ / chữ Nôm / âm đọc (giống ô tìm kiếm của bản cũ). */

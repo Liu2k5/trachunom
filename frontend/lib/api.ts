@@ -8,6 +8,7 @@ import type {
     EntityEvolutionDto,
     EntitySummary,
     EntityUpdatePayload,
+    ExampleDto,
     PronunciationEvolutionNode,
     StructureNode,
     StructureSummary,
@@ -66,6 +67,11 @@ export async function searchEntities(query: string): Promise<EntitySummary[]> {
     }
     const results = await getJson<EntitySummary[]>(`/api/search?q=${encodeURIComponent(trimmed)}`);
     return (results ?? []).filter((item): item is EntitySummary => item != null);
+}
+
+/** Lấy ngẫu nhiên một câu ví dụ chữ Nôm từ tư liệu. */
+export async function getRandomExample(): Promise<ExampleDto | null> {
+    return getJson<ExampleDto>('/api/examples/random');
 }
 
 /** Chi tiết một thực thể (trả undefined nếu không tồn tại). */

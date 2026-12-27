@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 // Hilla (đã tắt): @BrowserCallable
@@ -30,6 +31,10 @@ public class ExampleService {
 
     public List<Example> findAll() {
         return  exampleRepository.findAll();
+    }
+
+    public Optional<Example> findRandomWithWords() {
+        return exampleRepository.findRandomWithWords();
     }
 
     public void save(Example newExample) {

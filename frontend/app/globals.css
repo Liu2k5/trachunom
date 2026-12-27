@@ -21,6 +21,69 @@ body {
         'Noto Sans CJK SC', 'Noto Serif CJK SC', 'Source Han Sans SC', sans-serif;
 }
 
+.project-logo {
+    width: 2rem;
+    height: 2rem;
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+.project-home-hero {
+    display: grid;
+    grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1.25rem, 4vw, 3rem);
+    margin-bottom: 2rem;
+}
+
+.project-home-logo {
+    display: grid;
+    min-height: 180px;
+    place-items: center;
+    padding: 1rem;
+    border: 1px solid var(--wiki-border);
+    background: var(--wiki-panel);
+}
+
+.project-home-logo img {
+    display: block;
+    width: min(100%, 140px);
+    height: 170px;
+    object-fit: contain;
+}
+
+.project-home-copy h1 {
+    margin-top: 0;
+}
+
+.project-home-copy .wiki-lead {
+    margin-bottom: 0;
+}
+
+[data-bs-theme='dark'] .project-logo {
+    filter: invert(1);
+}
+
+[data-bs-theme='dark'] .project-home-logo img {
+    filter: invert(1);
+}
+
+@media (max-width: 575.98px) {
+    .project-home-hero {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.25rem;
+    }
+
+    .project-home-logo {
+        min-height: 140px;
+    }
+
+    .project-home-logo img {
+        width: min(100%, 100px);
+        height: 120px;
+    }
+}
+
 h1,
 h2,
 h3 {
