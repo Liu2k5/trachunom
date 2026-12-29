@@ -16,6 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
     return {
         title: translate(locale, 'site.name'),
         description: translate(locale, 'site.description'),
+        icons: {
+            icon: '/logos/tra.svg',
+        },
     };
 }
 
