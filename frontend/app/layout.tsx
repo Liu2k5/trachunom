@@ -83,7 +83,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <main className="container py-4">{children}</main>
 
                     <footer className="border-top mt-5 py-3">
-                        <div className="container small text-secondary">{t('footer.data')}</div>
+                        <div className="container small text-secondary d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <span>{t('footer.data')}</span>
+                            <nav className="d-flex flex-wrap gap-3" aria-label={t('footer.links')}>
+                                <a href="https://nom.ap.vn">{t('footer.nom')}</a>
+                                <a href="https://www.patreon.com/c/liulunnotcute" target="_blank" rel="noreferrer">{t('footer.patreon')}</a>
+                                <a href="https://github.com/Liu2k5" target="_blank" rel="noreferrer">{t('footer.github')}</a>
+                            </nav>
+                        </div>
                     </footer>
                 </I18nProvider>
             </body>
