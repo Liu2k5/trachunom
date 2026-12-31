@@ -14,8 +14,8 @@ import type {
     StructureSummary,
 } from '@/lib/types';
 
-/** Địa chỉ backend Spring Boot (đặt trong frontend/.env.local nếu khác). */
-const BACKEND_URL = process.env.BACKEND_URL ?? 'http://nom.ap.vn/trachu';
+/** Địa chỉ backend Spring Boot (có thể ghi đè bằng biến môi trường BACKEND_URL). */
+const BACKEND_URL = process.env.BACKEND_URL ?? 'https://api.nom.ap.vn/trachu';
 
 async function getJson<T>(path: string): Promise<T | null> {
     const response = await fetch(`${BACKEND_URL}${path}`, { cache: 'no-store' });

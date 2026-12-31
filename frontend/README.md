@@ -24,6 +24,8 @@ Nếu backend chạy ở địa chỉ khác, tạo `frontend/.env.local`:
 BACKEND_URL=http://localhost:8080
 ```
 
+Khi deploy frontend, đặt biến môi trường `BACKEND_URL` thành URL backend có thể truy cập từ máy chủ frontend (ví dụ `https://api.nom.ap.vn/trachu`) rồi deploy lại.
+
 Tab **Quản lý** được ẩn mặc định và luôn ẩn ở môi trường production. Để hiện tab
 khi phát triển nội bộ, đặt `SHOW_ADMIN_TAB=true` trong `frontend/.env.local` rồi
 khởi động lại frontend. Tệp này được Git bỏ qua.
