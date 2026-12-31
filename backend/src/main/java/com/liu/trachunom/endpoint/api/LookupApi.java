@@ -17,7 +17,6 @@ import com.liu.trachunom.endpoint.guest.EntityDetailEndpoint;
 import com.liu.trachunom.entity.character.CharacterX;
 import com.liu.trachunom.entity.entity.EntityX;
 import com.liu.trachunom.entity.evidence.Source;
-import com.liu.trachunom.entity.evidence.Source;
 import com.liu.trachunom.entity.evidence.Image;
 import com.liu.trachunom.entity.evidence.Mark;
 import com.liu.trachunom.entity.pronunciation.Pronunciation;

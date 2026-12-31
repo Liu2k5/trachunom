@@ -1,0 +1,3 @@
+# Supply private application configuration at runtime, never in the build context.
+src/main/resources/application-private.properties
+src/main/resources/application-private.properties.example
