@@ -1,3 +1,5 @@
+/** @jsxRuntime classic */
+import * as React from "react";
 import {useEffect, useState} from "react";
 import Structure from "Frontend/generated/com/liu/trachunom/entity/structure/Structure";
 import {StructureService} from "Frontend/generated/endpoints";
@@ -14,7 +16,7 @@ function GlyphAdjustment({structureId, structureType, fontSize, index, character
     index: number,
     /** Khi đã biết chữ cần vẽ thì không cần tra cứu cấu tạo trong cơ sở dữ liệu. */
     character?: string,
-}): JSX.Element | undefined {
+}): React.ReactElement | undefined {
     const [structure, setStructure] = useState<Structure | undefined>(undefined);
     useEffect(() => {
         if (characterOverride || structureId == null) {

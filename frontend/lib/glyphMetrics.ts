@@ -37,7 +37,7 @@ export const ADJUSTMENTS: GlyphDictionary[] = [
     { glyph: '彳', structureType: '⿰', index: 0, substitute:   '', scaleX:   2, scaleY: 1, rightMove:    0, bottomMove: 0, blankStartX:   0, blankStartY: 0, blankEndX:    0, blankEndY: 0 },
     { glyph: '女', structureType: '⿰', index: 0, substitute: '如', scaleX:   2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX:0.75, blankStartY: 0, blankEndX: 1.25, blankEndY: 1.1 },
     { glyph: '米', structureType: '⿰', index: 0, substitute: '粑', scaleX: 2.5, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX:0.68, blankStartY: 0, blankEndX: 1.25, blankEndY: 1.1 },
-    { glyph: '口', structureType: '⿰', index: 0, substitute: '叫', scaleX:   2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX:  1.5, blankEndY: 1.1 },
+    { glyph: '口', structureType: '⿰', index: 0, substitute: '卟', scaleX:   2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX:  1.5, blankEndY: 1.1 },
     { glyph: '日', structureType: '⿰', index: 0, substitute: '时', scaleX: 2.5, scaleY: 1, rightMove:  0.3, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX:  1.5, blankEndY: 1.1 },
     { glyph: '月', structureType: '⿰', index: 0, substitute: '肥', scaleX:   2, scaleY: 1, rightMove:  0.3, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX:  1.5, blankEndY: 1.1 },
     { glyph: '犭', structureType: '⿰', index: 0, substitute: '犯', scaleX:   2, scaleY: 1, rightMove: 0.25, bottomMove: 0, blankStartX: 0.7, blankStartY: 0, blankEndX: 1.25, blankEndY: 1.1 },
