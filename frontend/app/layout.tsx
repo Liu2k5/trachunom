@@ -34,9 +34,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
     const showAdminTab =
         process.env.NODE_ENV === 'development' && process.env.SHOW_ADMIN_TAB === 'true';
+    const htmlLanguage = locale === 'zh' ? 'zh-Hant' : locale;
 
     return (
-        <html lang={locale} data-bs-theme={theme} data-font-size={fontSize} data-width={contentWidth}>
+        <html lang={htmlLanguage} data-bs-theme={theme} data-font-size={fontSize} data-width={contentWidth}>
             <body>
                 <I18nProvider locale={locale}>
                     <nav className="navbar navbar-expand bg-body border-bottom sticky-top shadow-sm">

@@ -67,6 +67,7 @@ const STRUCTURE_METRICS: StructureMetricsRow[] = [
     {character: '广', innerWidth: 0.8, innerHeight: 0.8},
     {character: '文', height: 0.5},
     {character: '土', height: 0.5},
+    {character: '髟', height:0.67},
 
     // {character: '欠', width: 0.67},
     // {character: '刀', width: 0.67},
