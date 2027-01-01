@@ -17,6 +17,22 @@ import type {
 /** Địa chỉ backend Spring Boot (có thể ghi đè bằng biến môi trường BACKEND_URL). */
 const BACKEND_URL = process.env.BACKEND_URL ?? 'https://api.nom.ap.vn/trachu';
 
+function unicodeCharacterFromHexQuery(query: string): string | undefined {
+    const trimmed = query.trim();
+    const match =
+        /^(?:U\+|0X)([0-9A-F]{1,6})$/i.exec(trimmed) ??
+        (/^[0-9A-F]{4,6}$/i.test(trimmed) ? [trimmed, trimmed] : null);
+    if (!match) {
+        return undefined;
+    }
+
+    const codePoint = Number.parseInt(match[1], 16);
+    if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+        return undefined;
+    }
+    return String.fromCodePoint(codePoint);
+}
+
 async function getJson<T>(path: string): Promise<T | null> {
     const response = await fetch(`${BACKEND_URL}${path}`, { cache: 'no-store' });
     if (response.status === 404) {
@@ -65,7 +81,8 @@ export async function searchEntities(query: string): Promise<EntitySummary[]> {
     if (!trimmed) {
         return [];
     }
-    const results = await getJson<EntitySummary[]>(`/api/search?q=${encodeURIComponent(trimmed)}`);
+    const searchTerm = unicodeCharacterFromHexQuery(trimmed) ?? trimmed;
+    const results = await getJson<EntitySummary[]>(`/api/search?q=${encodeURIComponent(searchTerm)}`);
     return (results ?? []).filter((item): item is EntitySummary => item != null);
 }
 

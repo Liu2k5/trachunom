@@ -27,7 +27,7 @@ export default async function SearchPage({
     // Chuẩn hoá cách gõ quốc ngữ như ô tìm kiếm của bản Vaadin (f → ph, j → gi, …),
     // trừ khi người dùng đang tra bằng xâu cấu tạo (IDS).
     // const query = rawQuery && !IDS_OPERATOR_PATTERN.test(rawQuery) ? correct(rawQuery).trim() : rawQuery;
-    const query = rawQuery;
+    const query = rawQuery.toLowerCase().trim(); // Không sửa lỗi gõ quốc ngữ nữa
     const locale = await getLocale();
     const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
         translate(locale, key, params);
