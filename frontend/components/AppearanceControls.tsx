@@ -39,7 +39,7 @@ export default function AppearanceControls({
     const { t } = useI18n();
 
     return (
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex flex-wrap align-items-center gap-2">
             <label className="d-flex align-items-center gap-1 mb-0 small text-secondary">
                 {t('appearance.fontSize')}
                 <select

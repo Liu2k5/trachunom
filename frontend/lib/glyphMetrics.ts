@@ -68,7 +68,7 @@ export const ADJUSTMENTS: GlyphDictionary[] = [
     { glyph: '丷', structureType: '⿰⿲⿱⿳⿸⿺⿹⿽⿵⿷⿶⿼⿴⿻', index: -1, substitute: '', scaleX: 1, scaleY: 3.3, rightMove: 0, bottomMove: 0.1, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
     { glyph: '乊', structureType: '⿰⿲⿱⿳⿸⿺⿹⿽⿵⿷⿶⿼⿴⿻', index: -1, substitute: '', scaleX: 1, scaleY: 3, rightMove: 0, bottomMove: 0.2, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
 
-    { glyph: '日', structureType: '⿱', index: 1, substitute: '昔', scaleX: 1, scaleY:2, rightMove: 0, bottomMove: -0.2, blankStartX: 0, blankStartY: 0, blankEndX: 1, blankEndY: 0.25 },
+    { glyph: '日', structureType: '⿱', index:-1, substitute: '旦', scaleX: 1, scaleY:1.5, rightMove: 0, bottomMove: 0.2, blankStartX: 0, blankStartY: 0, blankEndX: 1, blankEndY: 0.25 },
     { glyph: '⻗', structureType: '⿱', index: 0, substitute: '', scaleX: 1, scaleY: 1.75, rightMove: 0, bottomMove: 0.2, blankStartX: 0, blankStartY: 0, blankEndX: 0, blankEndY: 0 },
     { glyph: '小', structureType: '⿱', index: 0, substitute: '尖', scaleX: 1, scaleY: 1.75, rightMove: 0, bottomMove: 0.2, blankStartX: 0, blankStartY: 0.6, blankEndX: 1, blankEndY: 1 },
 
